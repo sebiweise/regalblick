@@ -56,7 +56,7 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` liest `.env` automatisch ein.
+`pnpm dev` liest `.env` automatisch ein. Die Web-Oberfläche (React) startet `pnpm dev:web` mit Neuladen auf <http://localhost:5173>.
 
 ### Umgebungsvariablen
 

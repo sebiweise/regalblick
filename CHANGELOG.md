@@ -11,6 +11,10 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- Web-Oberfläche neu gebaut (React mit shadcn/ui): Knöpfe, Auswahlmenüs und Felder haben überall dieselbe Höhe, Symbole statt Schriftzeichen auf den Knöpfen, eigene Auswahlmenüs und Dialoge in den Farben von Regalblick. Funktionen und Adressen bleiben gleich.
+
 ## [0.1.1] - 2026-12-07
 
 ### Behoben

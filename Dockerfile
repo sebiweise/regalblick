@@ -10,8 +10,10 @@ RUN npm install -g "$(node -p "require('./package.json').packageManager")" \
  && pnpm install --frozen-lockfile
 
 FROM deps AS build
-COPY tsconfig.json tsconfig.build.json ./
+COPY tsconfig.json tsconfig.build.json vite.config.mts ./
 COPY src ./src
+# Web-Oberfläche (React): Vite baut sie nach dist/public
+COPY web ./web
 RUN pnpm build && pnpm prune --prod
 
 FROM node:26-alpine
@@ -22,6 +24,7 @@ ENV NODE_ENV=production DATA_DIR=/data PORT=8080
 COPY package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
+# display.html für Tablets und Browser; die Web-Oberfläche steckt in dist/public
 COPY public ./public
 RUN mkdir -p /data && chown node:node /data
 VOLUME /data
