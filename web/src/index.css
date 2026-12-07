@@ -6,11 +6,11 @@
  * (Klasse .light oder .dark an <html>, siehe lib/color-scheme.ts).
  */
 @custom-variant dark {
-  &:where(.dark, .dark *) {
+  &:where(.dark, .dark *) { /* NOSONAR: Tailwind-Variante, & ist das Element mit dark: */
     @slot;
   }
   @media (prefers-color-scheme: dark) {
-    &:where(:root:not(.light), :root:not(.light) *) {
+    &:where(:root:not(.light), :root:not(.light) *) { /* NOSONAR: wie oben */
       @slot;
     }
   }
