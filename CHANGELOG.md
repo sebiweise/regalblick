@@ -23,7 +23,7 @@ Regeln für diese Datei:
 - Gruppen: Displays einer Gruppe zeigen dasselbe Cover; jede Gruppe hat eigene Cover-Auswahl, Intervall, Pause, Zufall und Titel-Einstellung.
 - Drehung je Display, fest eingestellt oder vom Gerät gemeldet; quer stehende Displays bekommen ein im Querformat gestaltetes Bild.
 - Andere Displays: Vollbild-Anzeige für Tablets und Browser unter `/display/<id>`, die sich beim Drehen anpasst, sowie 1-Bit-BMP für ESP32-E-Paper.
-- Kindle-Skript: `DISPLAY_ID`, `ROTATE` und Erkennung der Displaygröße über `eips -i`.
+- Kindle-Skript: `DISPLAY_ID` und Erkennung der Displaygröße über `eips -i`; Gruppe und Drehung kommen vom Server.
 - Home Assistant: je Gruppe und je Display ein eigenes Gerät; Displays lassen sich dort einer Gruppe zuordnen und drehen.
 
 ### Daten

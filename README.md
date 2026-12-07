@@ -73,7 +73,7 @@ Jedes Gerät, das Bilder abholt, ist ein **Display** mit eigener ID, z. B. `wohn
 
 Jedes Display gehört zu einer **Gruppe**. Alle Displays einer Gruppe zeigen dasselbe Cover. Jede Gruppe hat eigene Einstellungen: welche Cover (alle oder eine Auswahl), Intervall, Pause, Zufall und Titel. Die Gruppe **Standard** gibt es immer; neue Displays landen dort. Wer zwei Regale mit unterschiedlichen Büchern bespielen will, legt eine zweite Gruppe an und ordnet die Displays zu.
 
-**Drehung:** Steht ein Display quer, gestaltet der Server das Bild im Querformat und dreht es passend. Pro Display gilt entweder eine feste Drehung (0°, 90°, 180°, 270°) aus der Web-Oberfläche oder **Vom Gerät**: dann zählt, was das Display mit `rotate=` schickt. Die Browser-Anzeige meldet ihre aktuelle Bildschirmgröße und passt sich beim Drehen des Tablets sofort an. Kindles ohne Lagesensor (Paperwhite, Basis-Kindle) bekommen die Drehung über `ROTATE` in `config.sh` oder die Web-Oberfläche.
+**Drehung:** Steht ein Display quer, gestaltet der Server das Bild im Querformat und dreht es passend. Pro Display gilt entweder eine feste Drehung (0°, 90°, 180°, 270°) aus der Web-Oberfläche oder **Vom Gerät**: dann zählt, was das Display mit `rotate=` schickt. Die Browser-Anzeige meldet ihre aktuelle Bildschirmgröße und passt sich beim Drehen des Tablets sofort an. Bei Kindles stellst du die Drehung in der Web-Oberfläche oder in HA ein; das Kindle-Skript schickt keine.
 
 ## Andere Displays
 
@@ -169,7 +169,7 @@ automation:
 Voraussetzung: ein [gejailbreakter Kindle](https://kindlemodding.org) mit KUAL. Welche Jailbreak-Methode passt, hängt von der Firmware-Version ab.
 
 1. `regalblick-kindle-X.Y.Z.zip` aus dem [neuesten Release](https://github.com/sebiweise/regalblick/releases/latest) in das Hauptverzeichnis des Kindle entpacken (per USB), sodass `extensions/regalblick/` entsteht. Alternativ den Ordner `kindle/extensions/regalblick` aus dem Repository kopieren.
-2. In `config.sh` die `SERVER_URL` setzen, bei mehreren Kindles je eine eigene `DISPLAY_ID`, bei quer stehendem Kindle `ROTATE="90"` (oder später in der Web-Oberfläche einstellen). Die Displaygröße erkennt das Skript über `eips -i`; klappt das nicht, `WIDTH`/`HEIGHT` setzen. Dann den Modus wählen:
+2. In `config.sh` die `SERVER_URL` setzen, bei mehreren Kindles je eine eigene `DISPLAY_ID`. Gruppe und Drehung (z. B. 90° bei quer stehendem Kindle) stellst du danach in der Web-Oberfläche unter **Displays** ein; am Kindle ändert sich dafür nichts. Die Displaygröße erkennt das Skript über `eips -i`; klappt das nicht, `WIDTH`/`HEIGHT` setzen. Dann den Modus wählen:
    - `battery`: Kindle schläft zwischen den Abrufen und wacht zum nächsten geplanten Wechsel seiner Gruppe auf (`/display/<id>/sleep`), begrenzt durch `MIN_SLEEP`/`MAX_SLEEP`.
    - `plugged`: Kindle bleibt wach und fragt alle `POLL_SECONDS` nach.
 3. KUAL öffnen → **Regalblick → Starten**.

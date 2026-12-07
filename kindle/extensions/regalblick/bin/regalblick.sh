@@ -60,7 +60,6 @@ wifi_up() {
 fetch_and_draw() {
   bat="$(battery_level)"
   url="$SERVER_URL/display/$DISPLAY_ID/image.png?battery=$bat$SCREEN"
-  [ -n "$ROTATE" ] && url="$url&rotate=$ROTATE"
   if ! curl -fsS --max-time 30 -o "$TMP" "$url"; then
     log "Abruf fehlgeschlagen ($SERVER_URL)"
     return 1
