@@ -26,20 +26,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
       - name: Version und CHANGELOG.md fortschreiben
         id: version
-        run: echo "version=$(node scripts/release.mjs vorbereiten ${{ inputs.art }})" >> "$GITHUB_OUTPUT"
+        env:
+          ART: ${{ inputs.art }}
+        run: echo "version=$(node scripts/release.mjs vorbereiten "$ART")" >> "$GITHUB_OUTPUT"
 
       - name: Branch und Pull Request anlegen
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          BASE: ${{ github.event.repository.default_branch }}
         run: |
           branch="release/v${VERSION}"
           git config user.name "github-actions[bot]"
@@ -54,7 +57,7 @@ jobs:
             echo
             node scripts/release.mjs notizen "$VERSION"
           } > body.md
-          gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" \
+          gh pr create --base "$BASE" --head "$branch" \
             --title "Release v${VERSION}" --body-file body.md
           # Pull Requests von GitHub Actions starten keine CI; daher von Hand.
           gh workflow run ci.yml --ref "$branch"

@@ -25,3 +25,9 @@ npm-debug.log*
 # typescript
 *.tsbuildinfo
 !.env.example
+
+# graphify (lokal erzeugter Wissensgraph)
+/graphify-out
+
+# persönliche Claude-Code-Einstellungen
+/.claude/settings.local.json
