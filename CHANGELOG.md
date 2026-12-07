@@ -13,6 +13,7 @@ Regeln für diese Datei:
 
 ### Neu
 
+- Seiten für die Suche bei Open Library und für die Cover-Liste (24 je Seite). Die API liefert die Bibliothek mit `GET /api/covers?page=…&pageSize=…&q=…` ebenfalls seitenweise.
 - Formulare prüfen Eingaben schon beim Tippen und zeigen die Meldung direkt am Feld, etwa „Mindestens 1 Minute.“ beim Intervall oder „Bitte einen Namen eingeben.“ beim Umbenennen. Server und Oberfläche nutzen dieselben Regeln.
 - Bücher nach Titel, Autor:in oder ISBN bei Open Library suchen: Treffer mit Cover-Vorschau, ein Klick fügt das Buch hinzu. Findet die Suche zu einer ISBN nichts, holt ein Knopf das Cover direkt über die ISBN.
 - Filter über der Cover-Liste: findet Cover nach Titel oder Autor:in, auch ohne Umlaute („schatzing“ findet „Schätzing“).

@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import de from "zod/v4/locales/de.js";
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from "./paging.js";
 
 // Standardmeldungen auf Deutsch; eigene Meldungen unten für alles, was Nutzer sehen.
 z.config(de());
@@ -98,7 +99,23 @@ export const displayPatchBody = z
     message: "Breite und Höhe nur zusammen angeben.",
     path: ["width"],
   });
-export const searchQuery = z.object({ q: searchQueryField });
+export const pageField = z.coerce
+  .number({ error: "Ungültige Seite." })
+  .int("Ungültige Seite.")
+  .min(1, "Ungültige Seite.")
+  .max(10_000, "Ungültige Seite.");
+export const searchQuery = z.object({ q: searchQueryField, page: pageField.default(1) });
+/** Blättern in Listen der API, z. B. GET /api/covers?page=2&pageSize=24&q=schätzing */
+export const listQuery = z.object({
+  page: pageField.default(1),
+  pageSize: z.coerce
+    .number({ error: "Ungültige Seitengröße." })
+    .int("Ungültige Seitengröße.")
+    .min(1, "Seitengröße mindestens 1.")
+    .max(MAX_PAGE_SIZE, `Seitengröße höchstens ${MAX_PAGE_SIZE}.`)
+    .default(DEFAULT_PAGE_SIZE),
+  q: z.string().trim().max(MAX_TEXT, "Suchbegriff ist zu lang.").default(""),
+});
 export const coverIdParam = coverIdField;
 
 /**
