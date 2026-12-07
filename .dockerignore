@@ -1,0 +1,11 @@
+.git
+.github
+.claude
+node_modules
+dist
+data
+coverage
+kindle
+/*.md
+Dockerfile
+.dockerignore

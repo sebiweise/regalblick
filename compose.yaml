@@ -1,0 +1,22 @@
+# Regalblick im Heimnetz.
+#   cp .env.example .env   # Werte anpassen
+#   docker compose up -d
+# Danach unter http://<server>:8080.
+services:
+  regalblick:
+    image: ghcr.io/sebiweise/regalblick:latest
+    # Oder lokal bauen:
+    # build: .
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      - ./data:/data
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TZ: Europe/Berlin
+      # Im Container fest, unabhängig von .env
+      PORT: "8080"
+      DATA_DIR: /data

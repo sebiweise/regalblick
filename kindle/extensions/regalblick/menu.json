@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "name": "Regalblick",
+      "priority": 0,
+      "items": [
+        { "name": "Starten", "priority": 1, "action": "bin/start.sh", "exitmenu": true },
+        { "name": "Beenden", "priority": 2, "action": "bin/stop.sh", "exitmenu": true }
+      ]
+    }
+  ]
+}

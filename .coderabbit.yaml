@@ -1,0 +1,96 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit configuration for Regalblick.
+language: de-DE
+tone_instructions: >-
+  Sachlich und knapp auf Deutsch. Probleme, die den Kindle dauerhaft
+  ausfallen lassen (Skript bricht ab, Gerät wacht nicht mehr auf, Bild
+  wird nicht angezeigt), immer zuerst und deutlich nennen.
+early_access: false
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  review_status: true
+  poem: false
+  collapse_walkthrough: true
+  sequence_diagrams: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - master
+    ignore_usernames:
+      - dependabot[bot]
+
+  path_filters:
+    - "!pnpm-lock.yaml"
+
+  path_instructions:
+    - path: "src/**/*.ts"
+      instructions: >-
+        Node-Server mit Hono, sharp und mqtt.js (TypeScript, ESM). Lint
+        übernimmt ESLint, Sicherheitsfunde meldet der Security-Scan: diese
+        nicht wiederholen. Neue Einstellungen müssen in Store, API,
+        Web-Oberfläche, MQTT und README ankommen (siehe AGENTS.md).
+    - path: "src/render.ts"
+      instructions: >-
+        /kindle.png muss ein PNG in Displaygröße mit genau einem
+        Graustufen-Kanal und ohne Alpha bleiben, sonst zeigt eips auf dem
+        Kindle nichts oder Müll an. Neue Varianten brauchen einen Test in
+        render.test.ts.
+    - path: "src/mqtt.ts"
+      instructions: >-
+        Home Assistant MQTT Discovery. unique_id und default_entity_id
+        bestehender Entitäten dürfen sich nicht ändern, sonst brechen
+        Automationen der Nutzer. Zugangsdaten nie loggen.
+    - path: "src/store.ts"
+      instructions: >-
+        state.json ist der gespeicherte Zustand der Nutzer. Neue Felder beim
+        Laden mit Standardwerten auffüllen, nichts stillschweigend verwerfen.
+    - path: "kindle/**"
+      instructions: >-
+        Läuft auf dem Kindle in einer BusyBox-Shell: nur POSIX sh, nur
+        Werkzeuge der Kindle-Firmware (eips, lipc-*, curl, rtcwake). Prüfe,
+        dass Fehler (kein WLAN, Server nicht erreichbar) abgefangen werden und
+        die Schleife weiterläuft, und dass der Kindle aus dem Schlaf wieder
+        aufwacht.
+    - path: "public/index.html"
+      instructions: >-
+        Web-Oberfläche ohne Build und ohne externe Abhängigkeiten (keine
+        CDN-Skripte, keine Web-Fonts). Deutsche Texte, auch am Handy bedienbar.
+    - path: ".github/workflows/**"
+      instructions: >-
+        Actions sind per Versions-Tag eingebunden (Dependabot aktualisiert
+        sie); neue Actions ebenfalls per Tag (`@vX`) einbinden und
+        minimale permissions setzen.
+    - path: "README.md"
+      instructions: >-
+        README ist auf Deutsch und richtet sich an Nutzer mit Home Assistant
+        und einem Kindle, nicht an Entwickler. Auf Verständlichkeit achten.
+
+  tools:
+    eslint:
+      enabled: true
+    yamllint:
+      enabled: true
+    actionlint:
+      enabled: true
+    shellcheck:
+      enabled: true
+    markdownlint:
+      enabled: false
+    gitleaks:
+      enabled: true
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
+  learnings:
+    scope: local

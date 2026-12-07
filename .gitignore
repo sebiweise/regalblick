@@ -1,0 +1,27 @@
+# dependencies
+/node_modules
+
+# build
+/dist
+
+# testing
+/coverage
+
+# local data (covers, state.json)
+/data
+
+# misc
+.DS_Store
+*.pem
+*.log
+
+# debug
+npm-debug.log*
+.pnpm-debug.log*
+
+# env files
+.env*
+
+# typescript
+*.tsbuildinfo
+!.env.example

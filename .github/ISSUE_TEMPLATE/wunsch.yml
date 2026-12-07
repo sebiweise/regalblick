@@ -1,0 +1,24 @@
+name: Verbesserung oder Idee
+description: Idee für eine neue Funktion, eine Anzeige oder ein weiteres Gerät.
+title: "[Wunsch] "
+labels: ["wunsch"]
+body:
+  - type: textarea
+    id: lage
+    attributes:
+      label: Wofür?
+      description: Was möchtest du auf dem Display sehen oder wie steuern?
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Was soll Regalblick dabei tun?
+    validations:
+      required: true
+  - type: input
+    id: geraet
+    attributes:
+      label: Gerät
+      description: Falls es um ein anderes E-Ink-Gerät oder Kindle-Modell geht.
+      placeholder: z. B. Kindle Basic 10. Gen, Kobo Clara

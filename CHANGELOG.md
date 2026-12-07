@@ -1,0 +1,21 @@
+# Änderungen
+
+Alle wichtigen Änderungen an Regalblick stehen hier.
+
+Regeln für diese Datei:
+
+- Jeder Pull Request trägt seine Änderung unter **Unveröffentlicht** ein, in Worten für Nutzer.
+- Gruppen: `### Neu`, `### Geändert`, `### Behoben`, `### Entfernt` und `### Daten`.
+- Unter `### Daten` steht alles, was beim Update gespeicherte Daten (`state.json`, Cover-Ordner) umbaut oder verwirft.
+- Versionen folgen [Semantic Versioning](https://semver.org/lang/de/). Ein Release legt der Workflow „Release vorbereiten“ an, siehe [CONTRIBUTING.md](CONTRIBUTING.md#releases).
+
+## [Unveröffentlicht]
+
+### Neu
+
+- Erste Version: Server mit Web-Oberfläche zum Hochladen, Sortieren und Anzeigen von Buchcovern, Cover per ISBN von Open Library.
+- Automatische Rotation mit Intervall, Pause und Zufallsmodus; Titel und Autor:in lassen sich unter dem Cover einblenden.
+- Bild für den Kindle unter `/kindle.png` als 8-Bit-Graustufen-PNG in Displaygröße; der Kindle meldet Akkustand und letzten Abruf zurück.
+- Home Assistant per MQTT Discovery: Cover-Auswahl, Weiter/Zurück, Pause, Zufall, Titel, Intervall, Vorschau, Akku und nächster Wechsel.
+- KUAL-Erweiterung für gejailbreakte Kindles mit Akku-Modus (schläft bis zum nächsten Wechsel) und Dauerstrom-Modus.
+- Docker-Image und `compose.yaml`; Konfiguration über `.env` (Vorlage `.env.example`).

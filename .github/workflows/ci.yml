@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  # Der Workflow „Release vorbereiten“ startet die CI für seinen Pull Request
+  # selbst, weil Pull Requests von GitHub Actions keine CI auslösen.
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, Typen, Tests, Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # Version kommt aus dem Feld packageManager in package.json.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typen
+        run: pnpm typecheck
+
+      - name: Unit-Tests
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+  kindle:
+    name: Kindle-Skripte prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      # Der Kindle hat nur eine BusyBox-Shell: POSIX sh, keine Bash-Erweiterungen.
+      - name: ShellCheck
+        run: shellcheck -s sh kindle/extensions/regalblick/bin/*.sh kindle/extensions/regalblick/config.sh
+
+      - name: Zeilenenden
+        run: |
+          if grep -rlI $'\r' kindle/; then
+            echo "::error::Dateien unter kindle/ enthalten CRLF-Zeilenenden; der Kindle braucht LF."
+            exit 1
+          fi
+
+  docker:
+    name: Docker-Image bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Nur bauen, nicht veröffentlichen; das macht der Release-Workflow.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

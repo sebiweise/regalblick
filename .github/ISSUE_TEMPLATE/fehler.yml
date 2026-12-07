@@ -1,0 +1,56 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet.
+title: "[Fehler] "
+labels: ["fehler"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Meldung. Bitte **keine Zugangsdaten** (MQTT-Passwort, `ADMIN_PASSWORD`, WLAN) in das Issue schreiben.
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Bereich
+      options:
+        - Kindle (Anzeige, Schlafmodus, WLAN)
+        - Web-Oberfläche
+        - Home Assistant / MQTT
+        - Bild (Darstellung, Format)
+        - Docker / Installation
+        - Sonstiges
+    validations:
+      required: true
+  - type: textarea
+    id: ablauf
+    attributes:
+      label: Was ist passiert?
+      description: Schritte, mit denen sich der Fehler nachstellen lässt.
+      placeholder: |
+        1. Cover hochladen
+        2. ...
+        3. Erwartet: ... / Tatsächlich: ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Regalblick-Version
+      placeholder: z. B. 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: kindle
+    attributes:
+      label: Kindle-Modell und Firmware
+      description: Unter Einstellungen → Geräteoptionen → Geräteinfo.
+      placeholder: z. B. Paperwhite 11. Gen, 5.19.2, Jailbreak mit SpiderCat
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Auszug aus `/mnt/us/extensions/regalblick/regalblick.log` und/oder den Container-Logs.
+      render: text
+  - type: textarea
+    id: anhang
+    attributes:
+      label: Fotos, Screenshots oder weitere Hinweise

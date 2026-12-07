@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Regalblick</title>
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #fff; --ink: #1d1b18; --muted: #6b665e; --line: #e4dfd6;
+    --accent: #2f5d50; --accent-ink: #fff; --danger: #a33a2b; --radius: 10px;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171614; --card: #211f1c; --ink: #ece8e1; --muted: #a39d93; --line: #34312c; --accent: #6fae99; --accent-ink: #10201b; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 20px 20px 8px; max-width: 1100px; margin: 0 auto; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font: 600 26px/1.1 Georgia, "Iowan Old Style", serif; margin: 0; letter-spacing: .2px; }
+  header .sub { color: var(--muted); }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px 20px 40px; display: grid; gap: 20px; grid-template-columns: 340px 1fr; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  .preview { width: 100%; aspect-ratio: 1236 / 1648; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .stack { display: grid; gap: 10px; }
+  button, .btn { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=text], input[type=number] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
+  label.toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+  .cover { border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 6px; position: relative; background: var(--bg); }
+  .cover.current { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .cover img { width: 100%; aspect-ratio: 2/3; object-fit: contain; background: #fff; border-radius: 4px; cursor: pointer; }
+  .cover .title { font-weight: 600; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+  .cover .author { color: var(--muted); font-size: 13px; }
+  .cover .actions { display: flex; gap: 4px; flex-wrap: wrap; }
+  .cover .actions button { padding: 3px 7px; font-size: 13px; }
+  .badge { position: absolute; top: 12px; left: 12px; background: var(--accent); color: var(--accent-ink); font-size: 12px; padding: 2px 7px; border-radius: 99px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button[aria-selected=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .drop { border: 2px dashed var(--line); border-radius: 8px; padding: 18px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.over { border-color: var(--accent); color: var(--accent); }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: .95; }
+  .empty { color: var(--muted); padding: 24px; text-align: center; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Regalblick</h1>
+  <span class="sub">Cover für den Kindle im Bücherregal</span>
+</header>
+
+<main>
+  <div class="stack">
+    <section>
+      <h2>Gerade auf dem Kindle</h2>
+      <img id="preview" class="preview" alt="Aktuelles Bild auf dem Kindle" />
+      <div class="row" style="margin-top:12px; justify-content: space-between;">
+        <button id="prev" title="Vorheriges Cover">◀ Zurück</button>
+        <button id="next" class="primary" title="Nächstes Cover">Weiter ▶</button>
+      </div>
+      <p class="muted" id="nextInfo" style="margin-bottom:0"></p>
+    </section>
+
+    <section class="stack">
+      <h2>Einstellungen</h2>
+      <label class="toggle"><input type="checkbox" id="paused" /> Rotation pausieren</label>
+      <label class="toggle"><input type="checkbox" id="shuffle" /> Zufällige Reihenfolge</label>
+      <label class="toggle"><input type="checkbox" id="caption" /> Titel und Autor einblenden</label>
+      <div>
+        <label class="muted" for="interval">Wechsel alle … Minuten</label>
+        <input type="number" id="interval" min="1" max="1440" step="1" />
+      </div>
+    </section>
+
+    <section>
+      <h2>Kindle</h2>
+      <dl>
+        <dt>Zuletzt gesehen</dt><dd id="lastSeen">–</dd>
+        <dt>Akku</dt><dd id="battery">–</dd>
+      </dl>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section>
+      <h2>Cover hinzufügen</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-tab="upload">Bild hochladen</button>
+        <button role="tab" aria-selected="false" data-tab="isbn">Per ISBN</button>
+      </div>
+      <form id="uploadForm" class="stack">
+        <div id="drop" class="drop">Bild hierher ziehen oder <u>auswählen</u><br /><span id="fileName" class="muted"></span></div>
+        <input type="file" id="file" accept="image/*" hidden />
+        <div class="row" style="flex-wrap: nowrap;">
+          <input type="text" id="upTitle" placeholder="Titel (optional)" />
+          <input type="text" id="upAuthor" placeholder="Autor:in (optional)" />
+        </div>
+        <div><button class="primary" type="submit">Hochladen</button></div>
+      </form>
+      <form id="isbnForm" class="stack" hidden>
+        <input type="text" id="isbn" placeholder="ISBN, z. B. 978-3-446-26897-0" inputmode="numeric" />
+        <p class="muted" style="margin:0">Cover, Titel und Autor:in kommen von Open Library. Nicht jedes deutsche Buch ist dort vorhanden.</p>
+        <div><button class="primary" type="submit">Hinzufügen</button></div>
+      </form>
+    </section>
+
+    <section>
+      <h2 id="listTitle">Cover</h2>
+      <div id="list" class="grid"></div>
+    </section>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 2500);
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(`/api${path}`, options);
+  if (!res.ok) {
+    let msg = `Fehler ${res.status}`;
+    try { msg = (await res.json()).error || msg; } catch {}
+    throw new Error(msg);
+  }
+  return res.status === 204 ? null : res.json();
+}
+const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+function fmtTime(iso) {
+  if (!iso) return "–";
+  const d = new Date(iso);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return sameDay ? d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })
+                 : d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
+}
+
+function render() {
+  const s = state;
+  $("preview").src = `/kindle.png?preview=1&t=${encodeURIComponent((s.currentId || "") + s.settings.showCaption + (s.covers.find(c => c.id === s.currentId)?.title || ""))}`;
+  $("paused").checked = s.settings.paused;
+  $("shuffle").checked = s.settings.shuffle;
+  $("caption").checked = s.settings.showCaption;
+  if (document.activeElement !== $("interval")) $("interval").value = s.settings.intervalMinutes;
+  $("nextInfo").textContent = s.covers.length < 2 ? "Für eine Rotation braucht es mindestens zwei Cover."
+    : s.settings.paused ? "Rotation ist pausiert."
+    : `Nächster Wechsel um ${fmtTime(s.nextChangeAt)}.`;
+  $("lastSeen").textContent = fmtTime(s.kindle.lastSeen);
+  $("battery").textContent = s.kindle.battery != null ? `${s.kindle.battery} %` : "–";
+  $("listTitle").textContent = `Cover (${s.covers.length})`;
+
+  const list = $("list");
+  list.innerHTML = "";
+  if (!s.covers.length) {
+    list.innerHTML = `<div class="empty">Noch keine Cover. Lade links eins hoch.</div>`;
+    return;
+  }
+  s.covers.forEach((c, i) => {
+    const el = document.createElement("div");
+    el.className = "cover" + (c.id === s.currentId ? " current" : "");
+    el.innerHTML = `
+      ${c.id === s.currentId ? '<span class="badge">Aktuell</span>' : ""}
+      <img loading="lazy" alt="" title="Jetzt anzeigen" />
+      <div class="title"></div>
+      <div class="author"></div>
+      <div class="actions">
+        <button data-act="up" title="Nach vorne" ${i === 0 ? "disabled" : ""}>↑</button>
+        <button data-act="down" title="Nach hinten" ${i === s.covers.length - 1 ? "disabled" : ""}>↓</button>
+        <button data-act="edit" title="Titel/Autor ändern">✎</button>
+        <button data-act="delete" class="danger" title="Löschen">✕</button>
+      </div>`;
+    el.querySelector("img").src = `/api/covers/${c.id}/thumb`;
+    el.querySelector(".title").textContent = c.title;
+    el.querySelector(".author").textContent = c.author || "";
+    el.querySelector("img").onclick = () => act(() => api(`/covers/${c.id}/show`, { method: "POST" }), "Wird beim nächsten Abruf angezeigt.");
+    el.querySelectorAll("button").forEach((b) => b.onclick = () => coverAction(c, b.dataset.act));
+    list.appendChild(el);
+  });
+}
+
+async function load() {
+  state = await api("/state");
+  render();
+}
+
+async function act(fn, msg) {
+  try {
+    const result = await fn();
+    if (result && result.covers) { state = result; render(); } else { await load(); }
+    if (msg) toast(msg);
+  } catch (e) { toast(e.message); }
+}
+
+async function coverAction(c, action) {
+  if (action === "up" || action === "down") return act(() => api(`/covers/${c.id}/move`, json("POST", { direction: action })));
+  if (action === "delete") {
+    if (!confirm(`„${c.title}“ löschen?`)) return;
+    return act(() => api(`/covers/${c.id}`, { method: "DELETE" }), "Gelöscht.");
+  }
+  if (action === "edit") {
+    const title = prompt("Titel", c.title);
+    if (title === null) return;
+    const author = prompt("Autor:in", c.author || "");
+    if (author === null) return;
+    return act(() => api(`/covers/${c.id}`, json("PATCH", { title, author })), "Gespeichert.");
+  }
+}
+
+$("next").onclick = () => act(() => api("/next", { method: "POST" }));
+$("prev").onclick = () => act(() => api("/previous", { method: "POST" }));
+for (const [id, key] of [["paused", "paused"], ["shuffle", "shuffle"], ["caption", "showCaption"]]) {
+  $(id).onchange = (e) => act(() => api("/settings", json("PATCH", { [key]: e.target.checked })));
+}
+$("interval").onchange = (e) => act(() => api("/settings", json("PATCH", { intervalMinutes: Number(e.target.value) })), "Intervall gespeichert.");
+
+// Tabs
+document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+  $("uploadForm").hidden = b.dataset.tab !== "upload";
+  $("isbnForm").hidden = b.dataset.tab !== "isbn";
+});
+
+// Upload
+let pickedFile = null;
+function pick(file) {
+  pickedFile = file;
+  $("fileName").textContent = file ? file.name : "";
+  if (file && !$("upTitle").value) $("upTitle").value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+}
+$("drop").onclick = () => $("file").click();
+$("file").onchange = (e) => pick(e.target.files[0]);
+$("drop").ondragover = (e) => { e.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over"); pick(e.dataTransfer.files[0]); };
+
+$("uploadForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!pickedFile) return toast("Bitte zuerst ein Bild auswählen.");
+  const fd = new FormData();
+  fd.append("file", pickedFile);
+  fd.append("title", $("upTitle").value);
+  fd.append("author", $("upAuthor").value);
+  const btn = e.submitter; btn.disabled = true;
+  await act(() => api("/covers", { method: "POST", body: fd }), "Cover hinzugefügt.");
+  btn.disabled = false;
+  pick(null); $("file").value = ""; $("upTitle").value = ""; $("upAuthor").value = "";
+};
+
+$("isbnForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = e.submitter; btn.disabled = true;
+  await act(() => api("/covers/isbn", json("POST", { isbn: $("isbn").value })), "Cover hinzugefügt.");
+  btn.disabled = false;
+  $("isbn").value = "";
+};
+
+load();
+setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 30000);
+</script>
+</body>
+</html>

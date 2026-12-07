@@ -1,0 +1,4 @@
+# LF everywhere: the Kindle scripts run in a POSIX shell and break with CRLF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
