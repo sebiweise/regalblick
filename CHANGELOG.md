@@ -16,6 +16,14 @@ Regeln für diese Datei:
 - Web-Oberfläche ohne Maus bedienbar: Bild für den Upload auswählen und ein Cover sofort anzeigen gehen jetzt auch per Tastatur, mit sichtbarem Fokus.
 - Screenreader lesen die Symbol-Knöpfe (✎, ✕, ↑, ↓) mit ihrer Aktion und dem Cover- oder Display-Namen vor statt nur des Zeichens.
 - Löschen-Knöpfe sind im dunklen Erscheinungsbild wieder gut lesbar.
+- Meldungen wie „Cover hinzugefügt.“ und Fehler werden von Screenreadern vorgelesen; Fehler beim Hochladen und bei der ISBN stehen zusätzlich direkt am Formular.
+- Das automatische Aktualisieren alle 30 Sekunden setzt den Fokus nicht mehr zurück und schließt keine offenen Auswahlfelder mehr.
+- Eingabefelder heben sich deutlicher vom Hintergrund ab.
+- Auf Touch-Geräten sind Knöpfe mindestens 44 × 44 px groß, Löschen steht in der Cover-Karte abgesetzt von den anderen Knöpfen.
+
+### Geändert
+
+- Ein Display entfernen fragt nicht mehr nach: Meldet es sich wieder, erscheint es von selbst in „Standard“.
 
 ## [0.1.0] - 2026-12-07
 

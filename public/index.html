@@ -8,10 +8,12 @@
   :root {
     --bg: #f6f3ee; --card: #fff; --ink: #1d1b18; --muted: #6b665e; --line: #e4dfd6;
     --accent: #2f5d50; --accent-ink: #fff; --danger: #a33a2b; --radius: 10px;
+    /* Rahmen von Eingabefeldern: mind. 3:1, damit man sie als Feld erkennt. --line bleibt für Trennlinien. */
+    --field-line: #8f887d;
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #171614; --card: #211f1c; --ink: #ece8e1; --muted: #a39d93; --line: #34312c; --accent: #6fae99; --accent-ink: #10201b; --danger: #e8806f; }
+    :root { --bg: #171614; --card: #211f1c; --ink: #ece8e1; --muted: #a39d93; --line: #34312c; --accent: #6fae99; --accent-ink: #10201b; --danger: #e8806f; --field-line: #7a746a; }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -32,9 +34,16 @@
   button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   button.danger { color: var(--danger); }
   button.small { padding: 3px 8px; font-size: 13px; }
+  /* Finger statt Maus: Knöpfe mindestens 44 × 44 px. */
+  @media (pointer: coarse) {
+    button, select, input[type=text], input[type=number] { min-height: 44px; }
+    button.small, .cover .actions button { min-width: 44px; }
+    .cover .actions { gap: 8px; }
+    .cover .actions [data-act=delete] { margin-left: auto; }
+  }
   button:disabled { opacity: .5; cursor: default; }
   :is(button, a, input, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  input[type=text], input[type=number], select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
+  input[type=text], input[type=number], select { font: inherit; padding: 7px 10px; border: 1px solid var(--field-line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
   select { width: auto; }
   label.toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
   .muted { color: var(--muted); font-size: 13px; }
@@ -51,11 +60,12 @@
   .cover .member { font-size: 13px; }
   .badge { position: absolute; top: 12px; left: 12px; background: var(--accent); color: var(--accent-ink); font-size: 12px; padding: 2px 7px; border-radius: 99px; }
   .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
-  .tabs button[aria-selected=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .tabs button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .drop { width: 100%; font: inherit; background: none; border: 2px dashed var(--line); border-radius: 8px; padding: 18px; text-align: center; color: var(--muted); cursor: pointer; }
   .drop.over { border-color: var(--accent); color: var(--accent); }
   #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: .95; }
+  .form-error { color: var(--danger); font-size: 14px; margin: 0; }
   .empty { color: var(--muted); padding: 24px; text-align: center; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
   dt { color: var(--muted); }
@@ -125,9 +135,9 @@
   <div class="stack">
     <section>
       <h2>Cover hinzufügen</h2>
-      <div class="tabs" role="tablist">
-        <button role="tab" aria-selected="true" data-tab="upload">Bild hochladen</button>
-        <button role="tab" aria-selected="false" data-tab="isbn">Per ISBN</button>
+      <div class="tabs" role="group" aria-label="Art des Hinzufügens">
+        <button type="button" aria-pressed="true" data-tab="upload">Bild hochladen</button>
+        <button type="button" aria-pressed="false" data-tab="isbn">Per ISBN</button>
       </div>
       <form id="uploadForm" class="stack">
         <button type="button" id="drop" class="drop">Bild hierher ziehen oder <u>auswählen</u><br /><span id="fileName" class="muted"></span></button>
@@ -138,12 +148,14 @@
           <label for="upAuthor" class="sr-only">Autor:in</label>
           <input type="text" id="upAuthor" placeholder="Autor:in (optional)" />
         </div>
+        <p class="form-error" id="uploadError" role="alert" hidden></p>
         <div><button class="primary" type="submit">Hochladen</button></div>
       </form>
       <form id="isbnForm" class="stack" hidden>
         <label for="isbn" class="sr-only">ISBN</label>
         <input type="text" id="isbn" placeholder="ISBN, z. B. 978-3-446-26897-0" inputmode="numeric" />
         <p class="muted" style="margin:0">Cover, Titel und Autor:in kommen von Open Library. Nicht jedes deutsche Buch ist dort vorhanden.</p>
+        <p class="form-error" id="isbnError" role="alert" hidden></p>
         <div><button class="primary" type="submit">Hinzufügen</button></div>
       </form>
     </section>
@@ -155,7 +167,7 @@
   </div>
 </main>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -249,11 +261,9 @@ function renderDisplays() {
         if (name) act(() => api(`/displays/${d.id}`, json("PATCH", { name })), "Gespeichert.");
       };
       const remove = el("button", { className: "small danger", textContent: "✕", title: "Entfernen", "aria-label": `${d.name} entfernen` });
-      remove.onclick = () => {
-        if (confirm(`„${d.name}“ entfernen? Meldet es sich wieder, erscheint es neu in der Gruppe „Standard“.`)) {
-          act(() => api(`/displays/${d.id}`, { method: "DELETE" }), "Entfernt.");
-        }
-      };
+      // Ohne Nachfrage: Ein entferntes Display meldet sich beim nächsten Abruf von selbst wieder.
+      remove.onclick = () => act(() => api(`/displays/${d.id}`, { method: "DELETE" }),
+        `„${d.name}“ entfernt. Meldet es sich wieder, erscheint es in „Standard“.`);
       const view = el("a", { href: `/display/${d.id}/image.png?preview=1`, target: "_blank", className: "muted", textContent: "Bild ansehen", "aria-label": `Bild von ${d.name} ansehen` });
       const rotationInfo = d.rotation === "device" ? `vom Gerät (${d.reportedRotation ?? 0}°)` : `${d.rotation}° fest`;
       return el("div", { className: "display" },
@@ -332,15 +342,26 @@ function renderCovers(g) {
   });
 }
 
-async function load() {
-  state = await api("/state");
+let lastState = "";
+// poll: Abruf im Hintergrund. Dann nur neu zeichnen, wenn sich etwas geändert hat und
+// niemand gerade in einer Liste oder einem Auswahlfeld steht; sonst springt der Fokus weg.
+async function load({ poll = false } = {}) {
+  const next = await api("/state");
+  const text = JSON.stringify(next);
+  if (poll) {
+    const focus = document.activeElement;
+    const busy = focus && focus !== document.body && focus.closest("#list, #displays, select, input, dialog");
+    if (text === lastState || busy) return;
+  }
+  state = next;
+  lastState = text;
   render();
 }
 
 async function act(fn, msg) {
   try {
     const result = await fn();
-    if (result && result.covers && result.groups) { state = result; render(); } else { await load(); }
+    if (result && result.covers && result.groups) { state = result; lastState = JSON.stringify(result); render(); } else { await load(); }
     if (msg) toast(msg);
   } catch (e) { toast(e.message); await load().catch(() => {}); }
 }
@@ -393,7 +414,7 @@ $("interval").onchange = (e) => patchGroup({ intervalMinutes: Number(e.target.va
 
 // Tabs
 document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => {
-  document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+  document.querySelectorAll("[data-tab]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   $("uploadForm").hidden = b.dataset.tab !== "upload";
   $("isbnForm").hidden = b.dataset.tab !== "isbn";
 });
@@ -402,6 +423,7 @@ document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => {
 let pickedFile = null;
 function pick(file) {
   pickedFile = file;
+  if (file) formError("uploadError");
   $("fileName").textContent = file ? file.name : "";
   if (file && !$("upTitle").value) $("upTitle").value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
 }
@@ -411,29 +433,49 @@ $("drop").ondragover = (e) => { e.preventDefault(); $("drop").classList.add("ove
 $("drop").ondragleave = () => $("drop").classList.remove("over");
 $("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over"); pick(e.dataTransfer.files[0]); };
 
+function formError(id, msg) {
+  $(id).textContent = msg || "";
+  $(id).hidden = !msg;
+}
+
+// Wie act(), aber Fehler stehen zusätzlich direkt am Formular.
+async function formAct(errorId, fn, msg) {
+  formError(errorId);
+  try {
+    await fn();
+    await load();
+    toast(msg);
+    return true;
+  } catch (e) {
+    formError(errorId, e.message);
+    return false;
+  }
+}
+
 $("uploadForm").onsubmit = async (e) => {
   e.preventDefault();
-  if (!pickedFile) return toast("Bitte zuerst ein Bild auswählen.");
+  if (!pickedFile) return formError("uploadError", "Bitte zuerst ein Bild auswählen.");
   const fd = new FormData();
   fd.append("file", pickedFile);
   fd.append("title", $("upTitle").value);
   fd.append("author", $("upAuthor").value);
   const btn = e.submitter; btn.disabled = true;
-  await act(() => api("/covers", { method: "POST", body: fd }), "Cover hinzugefügt.");
+  const ok = await formAct("uploadError", () => api("/covers", { method: "POST", body: fd }), "Cover hinzugefügt.");
   btn.disabled = false;
+  if (!ok) return;
   pick(null); $("file").value = ""; $("upTitle").value = ""; $("upAuthor").value = "";
 };
 
 $("isbnForm").onsubmit = async (e) => {
   e.preventDefault();
   const btn = e.submitter; btn.disabled = true;
-  await act(() => api("/covers/isbn", json("POST", { isbn: $("isbn").value })), "Cover hinzugefügt.");
+  const ok = await formAct("isbnError", () => api("/covers/isbn", json("POST", { isbn: $("isbn").value })), "Cover hinzugefügt.");
   btn.disabled = false;
-  $("isbn").value = "";
+  if (ok) $("isbn").value = "";
 };
 
 load();
-setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 30000);
+setInterval(() => { if (!document.hidden) load({ poll: true }).catch(() => {}); }, 30000);
 </script>
 </body>
 </html>
