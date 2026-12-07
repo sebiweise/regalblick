@@ -7,9 +7,9 @@ import { Hono, type Context } from "hono";
 import { config } from "./config.js";
 import { addFromIsbn, addFromUpload, deleteCover, HttpError } from "./covers.js";
 import { startMqtt, stopMqtt } from "./mqtt.js";
-import { renderCurrent, thumbnail } from "./render.js";
+import { CONTENT_TYPES, renderGroup, targetFor, thumbnail, type ImageFormat } from "./render.js";
 import { secondsUntilNextChange, startRotation } from "./rotation.js";
-import { store } from "./store.js";
+import { clampSize, DEFAULT_DISPLAY_ID, DEFAULT_GROUP_ID, parseRotation, store } from "./store.js";
 
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public");
 
@@ -21,31 +21,72 @@ app.onError((err, c) => {
   return c.json({ error: "Interner Fehler" }, 500);
 });
 
-// ---- Kindle-Endpunkte (ohne Auth, damit das Gerät nur curl braucht) ---------------------
+// ---- Display-Endpunkte (ohne Auth, damit Geräte nur curl o. Ä. brauchen) ----------------
 
-/**
- * Das Bild für den Kindle.
- * Query: ?battery=87 meldet den Akkustand, ?preview=1 markiert Abrufe, die nicht vom Kindle kommen.
- * Liefert ein ETag, damit unveränderte Bilder nicht neu gezeichnet werden müssen.
- */
-app.get("/kindle.png", async (c) => {
-  if (c.req.query("preview") !== "1") {
-    const battery = Number.parseInt(c.req.query("battery") ?? "", 10);
-    await store.reportKindle({
-      lastSeen: new Date().toISOString(),
+/** Antwort mit Bild und ETag, damit unveränderte Bilder nicht neu übertragen und gezeichnet werden. */
+async function serveImage(c: Context, displayId: string, format: ImageFormat): Promise<Response> {
+  const q = c.req.query();
+  const preview = q.preview === "1";
+  const rotation = parseRotation(q.rotate);
+  const width = clampSize(q.w);
+  const height = clampSize(q.h);
+  const size = width && height ? { width, height } : {};
+
+  let display = store.getDisplay(displayId);
+  if (!preview) {
+    const battery = Number.parseInt(q.battery ?? "", 10);
+    display = await store.reportDisplay(displayId, {
+      ...size,
+      ...(rotation !== undefined ? { rotation } : {}),
       ...(Number.isFinite(battery) && battery >= 0 && battery <= 100 ? { battery } : {}),
     });
+    if (!display) {
+      return c.text("Ungültige Display-ID (a–z, 0–9, - und _, max. 32 Zeichen) oder zu viele Displays.", 400);
+    }
   }
-  const { png, key } = await renderCurrent();
+
+  const group = display ? store.groupOf(display.id) : store.defaultGroup;
+  const target = { ...targetFor(display, format, { rotation }), ...size };
+  const { data, key } = await renderGroup(group, target);
   const etag = `"${createHash("sha1").update(key).digest("hex").slice(0, 16)}"`;
   c.header("ETag", etag);
   c.header("Cache-Control", "no-cache");
+  const sleep = secondsUntilNextChange(group);
+  if (sleep !== undefined) c.header("X-Regalblick-Sleep", String(sleep));
   if (c.req.header("If-None-Match") === etag) return c.body(null, 304);
-  return c.body(new Uint8Array(png), 200, { "Content-Type": "image/png" });
-});
+  return c.body(new Uint8Array(data), 200, { "Content-Type": CONTENT_TYPES[format] });
+}
 
-/** Sekunden bis zum nächsten geplanten Wechsel – der Kindle schläft bis dahin. Leer = kein Wechsel geplant. */
-app.get("/kindle/sleep", (c) => c.text(String(secondsUntilNextChange() ?? "")));
+function sleepText(displayId: string): string {
+  return String(secondsUntilNextChange(store.groupOf(displayId)) ?? "");
+}
+
+/**
+ * Bild für ein Display.
+ * Query: battery=87, w/h = native Displaygröße, rotate=0|90|180|270, preview=1 (zählt nicht als Abruf).
+ */
+app.get("/display/:id/:file{image\\.(?:png|bmp)}", (c) =>
+  serveImage(c, c.req.param("id"), c.req.param("file").endsWith(".bmp") ? "bmp" : "png"),
+);
+
+/** Sekunden bis zum nächsten Wechsel der Gruppe des Displays. Leer = kein Wechsel geplant. */
+app.get("/display/:id/sleep", (c) => c.text(sleepText(c.req.param("id"))));
+
+/** Vollbild-Anzeige im Browser, z. B. für ein altes Tablet oder Smartphone. */
+app.get("/display/:id", async (c) => c.html(await fs.readFile(path.join(publicDir, "display.html"), "utf8")));
+
+/** Kurzform für Kindles: /kindle.png?id=wohnzimmer; ohne id gilt das Display "kindle". */
+app.get("/kindle.png", (c) => serveImage(c, c.req.query("id") || DEFAULT_DISPLAY_ID, "png"));
+app.get("/kindle/sleep", (c) => c.text(sleepText(c.req.query("id") || DEFAULT_DISPLAY_ID)));
+
+/** Vorschau einer Gruppe in Standardgröße (für die HA-Bildentität). */
+app.get("/group/:id/preview.png", async (c) => {
+  const group = store.getGroup(c.req.param("id"));
+  if (!group) return c.text("Nicht gefunden", 404);
+  const { data } = await renderGroup(group);
+  c.header("Cache-Control", "no-cache");
+  return c.body(new Uint8Array(data), 200, { "Content-Type": "image/png" });
+});
 
 app.get("/healthz", (c) => c.text("ok"));
 
@@ -71,7 +112,22 @@ app.use("*", async (c, next) => {
 
 const api = new Hono();
 
+/** JSON-Body lesen; leerer Body ergibt {}, kaputter Body 400. */
+async function readJson<T = Record<string, unknown>>(c: Context): Promise<T> {
+  const text = await c.req.text();
+  if (!text.trim()) return {} as T;
+  try {
+    const value: unknown = JSON.parse(text);
+    if (value && typeof value === "object" && !Array.isArray(value)) return value as T;
+  } catch {
+    // unten als 400 melden
+  }
+  throw new HttpError(400, "Ungültiger JSON-Body.");
+}
+
 api.get("/state", (c) => c.json(store.snapshot()));
+
+// ---- Cover
 
 api.post("/covers", async (c) => {
   const body = await c.req.parseBody();
@@ -85,13 +141,13 @@ api.post("/covers", async (c) => {
 });
 
 api.post("/covers/isbn", async (c) => {
-  const body = await c.req.json<{ isbn?: string; title?: string; author?: string }>();
+  const body = await readJson<{ isbn?: string; title?: string; author?: string }>(c);
   if (!body.isbn) throw new HttpError(400, "ISBN fehlt.");
-  return c.json(await addFromIsbn(body.isbn, body), 201);
+  return c.json(await addFromIsbn(String(body.isbn), body), 201);
 });
 
 api.patch("/covers/:id", async (c) => {
-  const cover = await store.updateCover(c.req.param("id"), await c.req.json());
+  const cover = await store.updateCover(c.req.param("id"), await readJson(c));
   return cover ? c.json(cover) : c.json({ error: "Nicht gefunden" }, 404);
 });
 
@@ -100,14 +156,17 @@ api.delete("/covers/:id", async (c) =>
 );
 
 api.post("/covers/:id/move", async (c) => {
-  const { direction } = await c.req.json<{ direction: "up" | "down" }>();
+  const { direction } = await readJson<{ direction?: string }>(c);
   await store.moveCover(c.req.param("id"), direction === "up" ? "up" : "down");
   return c.json(store.snapshot());
 });
 
-api.post("/covers/:id/show", async (c) =>
-  (await store.setCurrent(c.req.param("id"))) ? c.json(store.snapshot()) : c.json({ error: "Nicht gefunden" }, 404),
-);
+/** Cover sofort anzeigen; ohne groupId in der Standardgruppe. */
+api.post("/covers/:id/show", async (c) => {
+  const { groupId } = await readJson<{ groupId?: string }>(c);
+  const ok = await store.setCurrent(groupId ? String(groupId) : DEFAULT_GROUP_ID, c.req.param("id"));
+  return ok ? c.json(store.snapshot()) : c.json({ error: "Das Cover gehört nicht zu dieser Gruppe." }, 404);
+});
 
 api.get("/covers/:id/thumb", async (c) => {
   const cover = store.getCover(c.req.param("id"));
@@ -118,20 +177,64 @@ api.get("/covers/:id/thumb", async (c) => {
   });
 });
 
+// ---- Kurzformen für die Standardgruppe
+
 api.post("/next", async (c) => {
-  await store.step(1);
+  await store.step(DEFAULT_GROUP_ID, 1);
   return c.json(store.snapshot());
 });
 
 api.post("/previous", async (c) => {
-  await store.step(-1);
+  await store.step(DEFAULT_GROUP_ID, -1);
   return c.json(store.snapshot());
 });
 
 api.patch("/settings", async (c) => {
-  await store.updateSettings(await c.req.json());
+  await store.updateGroup(DEFAULT_GROUP_ID, await readJson(c));
   return c.json(store.snapshot());
 });
+
+// ---- Gruppen
+
+api.post("/groups", async (c) => {
+  const { name } = await readJson<{ name?: string }>(c);
+  const group = await store.createGroup(name ?? "");
+  return group ? c.json(group, 201) : c.json({ error: "Zu viele Gruppen." }, 400);
+});
+
+api.patch("/groups/:id", async (c) => {
+  const group = await store.updateGroup(c.req.param("id"), await readJson(c));
+  return group ? c.json(store.snapshot()) : c.json({ error: "Nicht gefunden" }, 404);
+});
+
+api.delete("/groups/:id", async (c) => {
+  const id = c.req.param("id");
+  if (id === DEFAULT_GROUP_ID) return c.json({ error: "Die Standardgruppe lässt sich nicht löschen." }, 400);
+  return (await store.deleteGroup(id)) ? c.json(store.snapshot()) : c.json({ error: "Nicht gefunden" }, 404);
+});
+
+api.post("/groups/:id/next", async (c) => {
+  if (!store.getGroup(c.req.param("id"))) return c.json({ error: "Nicht gefunden" }, 404);
+  await store.step(c.req.param("id"), 1);
+  return c.json(store.snapshot());
+});
+
+api.post("/groups/:id/previous", async (c) => {
+  if (!store.getGroup(c.req.param("id"))) return c.json({ error: "Nicht gefunden" }, 404);
+  await store.step(c.req.param("id"), -1);
+  return c.json(store.snapshot());
+});
+
+// ---- Displays
+
+api.patch("/displays/:id", async (c) => {
+  const display = await store.updateDisplay(c.req.param("id"), await readJson(c));
+  return display ? c.json(store.snapshot()) : c.json({ error: "Nicht gefunden" }, 404);
+});
+
+api.delete("/displays/:id", async (c) =>
+  (await store.deleteDisplay(c.req.param("id"))) ? c.json(store.snapshot()) : c.json({ error: "Nicht gefunden" }, 404),
+);
 
 app.route("/api", api);
 

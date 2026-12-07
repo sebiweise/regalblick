@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Regalblick</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; cursor: none; }
+  img { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+  #msg { position: fixed; bottom: 8px; left: 8px; font: 13px system-ui, sans-serif; color: #888; }
+</style>
+</head>
+<body>
+<img id="img" alt="" />
+<div id="msg"></div>
+<script>
+// Vollbild-Anzeige für Tablets, alte Smartphones oder Browser.
+// Meldet die Bildschirmgröße mit, dreht das Gerät, wird automatisch quer bzw. hoch gestaltet.
+const id = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] || "");
+const base = `/display/${encodeURIComponent(id)}`;
+const img = document.getElementById("img");
+const msg = document.getElementById("msg");
+let timer;
+
+async function battery() {
+  try {
+    const b = await navigator.getBattery?.();
+    return b ? Math.round(b.level * 100) : undefined;
+  } catch { return undefined; }
+}
+
+async function refresh() {
+  clearTimeout(timer);
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.min(Math.round(window.innerWidth * dpr), 4096);
+  const h = Math.min(Math.round(window.innerHeight * dpr), 4096);
+  const params = new URLSearchParams({ w, h, rotate: 0, t: Date.now() });
+  const bat = await battery();
+  if (bat !== undefined) params.set("battery", bat);
+
+  // Erst laden, dann tauschen: kein weißes Aufblitzen
+  const next = new Image();
+  next.onload = () => { img.src = next.src; msg.textContent = ""; };
+  next.onerror = () => { msg.textContent = "Server nicht erreichbar, neuer Versuch gleich."; };
+  next.src = `${base}/image.png?${params}`;
+
+  let wait = 300;
+  try {
+    const text = await (await fetch(`${base}/sleep`, { cache: "no-store" })).text();
+    if (text.trim()) wait = Number(text) + 2;
+  } catch {}
+  // Spätestens alle 10 Minuten nachsehen, damit Änderungen aus der Oberfläche ankommen
+  timer = setTimeout(refresh, Math.min(Math.max(wait, 30), 600) * 1000);
+}
+
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(refresh, 500); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+// Bildschirm anlassen, wo der Browser es erlaubt (meist nur über HTTPS)
+navigator.wakeLock?.request("screen").catch(() => {});
+document.addEventListener("click", () => document.documentElement.requestFullscreen?.().catch(() => {}));
+
+if (!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(id)) {
+  msg.textContent = "Ungültige Display-ID in der Adresse: a–z, 0–9, - und _.";
+} else {
+  refresh();
+}
+</script>
+</body>
+</html>

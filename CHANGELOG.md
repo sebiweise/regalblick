@@ -19,3 +19,13 @@ Regeln für diese Datei:
 - Home Assistant per MQTT Discovery: Cover-Auswahl, Weiter/Zurück, Pause, Zufall, Titel, Intervall, Vorschau, Akku und nächster Wechsel.
 - KUAL-Erweiterung für gejailbreakte Kindles mit Akku-Modus (schläft bis zum nächsten Wechsel) und Dauerstrom-Modus.
 - Docker-Image und `compose.yaml`; Konfiguration über `.env` (Vorlage `.env.example`).
+- Mehrere Displays: Jedes Gerät meldet sich mit eigener ID unter `/display/<id>/…` an und erscheint in der Web-Oberfläche mit Akku, Größe und letztem Abruf.
+- Gruppen: Displays einer Gruppe zeigen dasselbe Cover; jede Gruppe hat eigene Cover-Auswahl, Intervall, Pause, Zufall und Titel-Einstellung.
+- Drehung je Display, fest eingestellt oder vom Gerät gemeldet; quer stehende Displays bekommen ein im Querformat gestaltetes Bild.
+- Andere Displays: Vollbild-Anzeige für Tablets und Browser unter `/display/<id>`, die sich beim Drehen anpasst, sowie 1-Bit-BMP für ESP32-E-Paper.
+- Kindle-Skript: `DISPLAY_ID`, `ROTATE` und Erkennung der Displaygröße über `eips -i`.
+- Home Assistant: je Gruppe und je Display ein eigenes Gerät; Displays lassen sich dort einer Gruppe zuordnen und drehen.
+
+### Daten
+
+- `state.json` aus der Entwicklungsversion wird beim Start umgebaut: Einstellungen und aktuelles Cover werden zur Gruppe „Standard“, der bisherige Kindle wird zum Display `kindle`.

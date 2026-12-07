@@ -19,7 +19,7 @@
   header { padding: 20px 20px 8px; max-width: 1100px; margin: 0 auto; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
   h1 { font: 600 26px/1.1 Georgia, "Iowan Old Style", serif; margin: 0; letter-spacing: .2px; }
   header .sub { color: var(--muted); }
-  main { max-width: 1100px; margin: 0 auto; padding: 12px 20px 40px; display: grid; gap: 20px; grid-template-columns: 340px 1fr; }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px 20px 40px; display: grid; gap: 20px; grid-template-columns: 360px 1fr; }
   @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
   section { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
@@ -30,18 +30,22 @@
   button:hover { border-color: var(--muted); }
   button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   button.danger { color: var(--danger); }
+  button.small { padding: 3px 8px; font-size: 13px; }
   button:disabled { opacity: .5; cursor: default; }
-  input[type=text], input[type=number] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
+  input[type=text], input[type=number], select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
+  select { width: auto; }
   label.toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
   .muted { color: var(--muted); font-size: 13px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
   .cover { border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 6px; position: relative; background: var(--bg); }
   .cover.current { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .cover.out img { opacity: .35; }
   .cover img { width: 100%; aspect-ratio: 2/3; object-fit: contain; background: #fff; border-radius: 4px; cursor: pointer; }
   .cover .title { font-weight: 600; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
   .cover .author { color: var(--muted); font-size: 13px; }
   .cover .actions { display: flex; gap: 4px; flex-wrap: wrap; }
   .cover .actions button { padding: 3px 7px; font-size: 13px; }
+  .cover .member { font-size: 13px; }
   .badge { position: absolute; top: 12px; left: 12px; background: var(--accent); color: var(--accent-ink); font-size: 12px; padding: 2px 7px; border-radius: 99px; }
   .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
   .tabs button[aria-selected=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -52,44 +56,66 @@
   .empty { color: var(--muted); padding: 24px; text-align: center; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
   dt { color: var(--muted); }
-  dd { margin: 0; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .display { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; }
+  .display:first-of-type { border-top: 0; padding-top: 0; }
+  .display .name { font-weight: 600; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  code { font-size: 12.5px; background: var(--bg); padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
 <header>
   <h1>Regalblick</h1>
-  <span class="sub">Cover für den Kindle im Bücherregal</span>
+  <span class="sub">Buchcover für Kindle und andere Displays im Bücherregal</span>
 </header>
 
 <main>
   <div class="stack">
-    <section>
-      <h2>Gerade auf dem Kindle</h2>
-      <img id="preview" class="preview" alt="Aktuelles Bild auf dem Kindle" />
-      <div class="row" style="margin-top:12px; justify-content: space-between;">
+    <section class="stack">
+      <h2>Gruppe</h2>
+      <div class="row">
+        <select id="groupSel" aria-label="Gruppe wählen" style="flex:1"></select>
+        <button id="groupNew" class="small" title="Neue Gruppe">＋ Neu</button>
+        <button id="groupRename" class="small" title="Gruppe umbenennen">✎</button>
+        <button id="groupDelete" class="small danger" title="Gruppe löschen">✕</button>
+      </div>
+      <p class="muted" style="margin:0">Alle Displays einer Gruppe zeigen dieselben Cover mit denselben Einstellungen.</p>
+      <img id="preview" class="preview" alt="Aktuelles Bild der Gruppe" />
+      <div class="row" style="justify-content: space-between;">
         <button id="prev" title="Vorheriges Cover">◀ Zurück</button>
         <button id="next" class="primary" title="Nächstes Cover">Weiter ▶</button>
       </div>
-      <p class="muted" id="nextInfo" style="margin-bottom:0"></p>
+      <p class="muted" id="nextInfo" style="margin:0"></p>
     </section>
 
     <section class="stack">
-      <h2>Einstellungen</h2>
+      <h2>Einstellungen der Gruppe</h2>
+      <label class="toggle"><input type="checkbox" id="allCovers" /> Alle Cover zeigen</label>
+      <p class="muted" id="allCoversHint" style="margin:0"></p>
       <label class="toggle"><input type="checkbox" id="paused" /> Rotation pausieren</label>
       <label class="toggle"><input type="checkbox" id="shuffle" /> Zufällige Reihenfolge</label>
       <label class="toggle"><input type="checkbox" id="caption" /> Titel und Autor einblenden</label>
       <div>
         <label class="muted" for="interval">Wechsel alle … Minuten</label>
-        <input type="number" id="interval" min="1" max="1440" step="1" />
+        <input type="number" id="interval" min="1" max="10080" step="1" />
       </div>
     </section>
 
-    <section>
-      <h2>Kindle</h2>
-      <dl>
-        <dt>Zuletzt gesehen</dt><dd id="lastSeen">–</dd>
-        <dt>Akku</dt><dd id="battery">–</dd>
-      </dl>
+    <section class="stack">
+      <h2>Displays</h2>
+      <div id="displays"></div>
+      <details>
+        <summary>Neues Display verbinden</summary>
+        <div class="stack muted" style="margin-top:8px">
+          <div>Ein Display meldet sich beim ersten Abruf selbst an und landet in der Gruppe „Standard“. Die ID wählst du frei (a–z, 0–9, - und _).</div>
+          <div><b>Kindle:</b> in <code>config.sh</code> <code>DISPLAY_ID</code> setzen.</div>
+          <div><b>Tablet, Smartphone, Browser:</b> <code id="urlViewer"></code></div>
+          <div><b>PNG</b> (8 Bit Graustufen, z. B. ESPHome): <code id="urlPng"></code></div>
+          <div><b>BMP</b> (1 Bit, z. B. ESP32-E-Paper): <code id="urlBmp"></code></div>
+          <div>Optional: <code>w</code>/<code>h</code> = Displaygröße, <code>rotate</code> = 0, 90, 180 oder 270, <code>battery</code> = Akku in %.</div>
+        </div>
+      </details>
     </section>
   </div>
 
@@ -128,6 +154,9 @@
 <script>
 const $ = (id) => document.getElementById(id);
 let state = null;
+let groupId = localStorage.getItem("regalblick.group") || "standard";
+
+const ROTATIONS = [["device", "Vom Gerät"], [0, "0°"], [90, "90°"], [180, "180°"], [270, "270°"]];
 
 function toast(msg) {
   const t = $("toast");
@@ -156,46 +185,131 @@ function fmtTime(iso) {
                  : d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
 }
 
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key.includes("-")) node.setAttribute(key, value); else node[key] = value;
+  }
+  node.append(...children);
+  return node;
+}
+
+const group = () => state.groups.find((g) => g.id === groupId) || state.groups[0];
+const inGroup = (g, coverId) => !g.coverIds || g.coverIds.includes(coverId);
+
 function render() {
   const s = state;
-  $("preview").src = `/kindle.png?preview=1&t=${encodeURIComponent((s.currentId || "") + s.settings.showCaption + (s.covers.find(c => c.id === s.currentId)?.title || ""))}`;
-  $("paused").checked = s.settings.paused;
-  $("shuffle").checked = s.settings.shuffle;
-  $("caption").checked = s.settings.showCaption;
-  if (document.activeElement !== $("interval")) $("interval").value = s.settings.intervalMinutes;
-  $("nextInfo").textContent = s.covers.length < 2 ? "Für eine Rotation braucht es mindestens zwei Cover."
-    : s.settings.paused ? "Rotation ist pausiert."
-    : `Nächster Wechsel um ${fmtTime(s.nextChangeAt)}.`;
-  $("lastSeen").textContent = fmtTime(s.kindle.lastSeen);
-  $("battery").textContent = s.kindle.battery != null ? `${s.kindle.battery} %` : "–";
-  $("listTitle").textContent = `Cover (${s.covers.length})`;
+  if (!s.groups.some((g) => g.id === groupId)) groupId = s.groups[0].id;
+  const g = group();
 
+  // Gruppe
+  const sel = $("groupSel");
+  sel.replaceChildren(...s.groups.map((x) => el("option", { value: x.id, textContent: x.name, selected: x.id === g.id })));
+  $("groupDelete").disabled = g.id === "standard";
+  const current = s.covers.find((c) => c.id === g.currentId);
+  $("preview").src = `/group/${encodeURIComponent(g.id)}/preview.png?t=${encodeURIComponent((g.currentId || "") + g.settings.showCaption + (current?.title || "") + (current?.author || "") + g.coverCount)}`;
+  $("paused").checked = g.settings.paused;
+  $("shuffle").checked = g.settings.shuffle;
+  $("caption").checked = g.settings.showCaption;
+  $("allCovers").checked = !g.coverIds;
+  $("allCoversHint").textContent = g.coverIds
+    ? `${g.coverCount} von ${s.covers.length} Cover ausgewählt. Rechts per Häkchen ändern.`
+    : "Auch neu hinzugefügte Cover erscheinen automatisch.";
+  if (document.activeElement !== $("interval")) $("interval").value = g.settings.intervalMinutes;
+  $("nextInfo").textContent = g.coverCount < 2 ? "Für eine Rotation braucht die Gruppe mindestens zwei Cover."
+    : g.settings.paused ? "Rotation ist pausiert."
+    : `Nächster Wechsel um ${fmtTime(g.nextChangeAt)}.`;
+
+  renderDisplays();
+  renderCovers(g);
+}
+
+function renderDisplays() {
+  const s = state;
+  const box = $("displays");
+  if (!s.displays.length) {
+    box.replaceChildren(el("div", { className: "muted", textContent: "Noch kein Display hat sich gemeldet." }));
+  } else {
+    box.replaceChildren(...s.displays.map((d) => {
+      const groupSel = el("select", { "aria-label": `Gruppe von ${d.name}` },
+        ...s.groups.map((x) => el("option", { value: x.id, textContent: x.name, selected: x.id === d.groupId })));
+      groupSel.onchange = () => act(() => api(`/displays/${d.id}`, json("PATCH", { groupId: groupSel.value })), "Gruppe geändert.");
+      const rotSel = el("select", { "aria-label": `Drehung von ${d.name}` },
+        ...ROTATIONS.map(([v, label]) => el("option", { value: String(v), textContent: label, selected: String(v) === String(d.rotation) })));
+      rotSel.onchange = () => act(() => api(`/displays/${d.id}`, json("PATCH", { rotation: rotSel.value === "device" ? "device" : Number(rotSel.value) })), "Drehung geändert.");
+      const rename = el("button", { className: "small", textContent: "✎", title: "Umbenennen" });
+      rename.onclick = () => {
+        const name = prompt("Name des Displays", d.name);
+        if (name) act(() => api(`/displays/${d.id}`, json("PATCH", { name })), "Gespeichert.");
+      };
+      const remove = el("button", { className: "small danger", textContent: "✕", title: "Entfernen" });
+      remove.onclick = () => {
+        if (confirm(`„${d.name}“ entfernen? Meldet es sich wieder, erscheint es neu in der Gruppe „Standard“.`)) {
+          act(() => api(`/displays/${d.id}`, { method: "DELETE" }), "Entfernt.");
+        }
+      };
+      const view = el("a", { href: `/display/${d.id}/image.png?preview=1`, target: "_blank", className: "muted", textContent: "Bild ansehen" });
+      const rotationInfo = d.rotation === "device" ? `vom Gerät (${d.reportedRotation ?? 0}°)` : `${d.rotation}° fest`;
+      return el("div", { className: "display" },
+        el("div", { className: "row", style: "justify-content: space-between" },
+          el("span", {}, el("span", { className: "name", textContent: d.name }), " ", el("span", { className: "muted", textContent: d.id })),
+          el("span", { className: "row" }, rename, remove)),
+        el("dl", {},
+          el("dt", { textContent: "Zuletzt" }), el("dd", { textContent: fmtTime(d.lastSeen) }),
+          el("dt", { textContent: "Akku" }), el("dd", { textContent: d.battery != null ? `${d.battery} %` : "–" }),
+          el("dt", { textContent: "Größe" }), el("dd", { textContent: d.width ? `${d.width} × ${d.height}` : "Standard" }),
+          el("dt", { textContent: "Drehung" }), el("dd", { textContent: rotationInfo })),
+        el("div", { className: "row" }, groupSel, rotSel, view));
+    }));
+  }
+  const base = location.origin;
+  $("urlViewer").textContent = `${base}/display/<id>`;
+  $("urlPng").textContent = `${base}/display/<id>/image.png`;
+  $("urlBmp").textContent = `${base}/display/<id>/image.bmp`;
+}
+
+function renderCovers(g) {
+  const s = state;
+  $("listTitle").textContent = `Cover (${s.covers.length})`;
   const list = $("list");
   list.innerHTML = "";
   if (!s.covers.length) {
-    list.innerHTML = `<div class="empty">Noch keine Cover. Lade links eins hoch.</div>`;
+    list.innerHTML = `<div class="empty">Noch keine Cover. Lade oben eins hoch.</div>`;
     return;
   }
   s.covers.forEach((c, i) => {
-    const el = document.createElement("div");
-    el.className = "cover" + (c.id === s.currentId ? " current" : "");
-    el.innerHTML = `
-      ${c.id === s.currentId ? '<span class="badge">Aktuell</span>' : ""}
-      <img loading="lazy" alt="" title="Jetzt anzeigen" />
+    const member = inGroup(g, c.id);
+    const isCurrent = c.id === g.currentId;
+    const node = el("div", { className: "cover" + (isCurrent ? " current" : "") + (member ? "" : " out") });
+    node.innerHTML = `
+      ${isCurrent ? '<span class="badge">Aktuell</span>' : ""}
+      <img loading="lazy" alt="" />
       <div class="title"></div>
       <div class="author"></div>
+      ${g.coverIds ? '<label class="toggle member"><input type="checkbox" /> In dieser Gruppe</label>' : ""}
       <div class="actions">
         <button data-act="up" title="Nach vorne" ${i === 0 ? "disabled" : ""}>↑</button>
         <button data-act="down" title="Nach hinten" ${i === s.covers.length - 1 ? "disabled" : ""}>↓</button>
         <button data-act="edit" title="Titel/Autor ändern">✎</button>
         <button data-act="delete" class="danger" title="Löschen">✕</button>
       </div>`;
-    el.querySelector("img").src = `/api/covers/${c.id}/thumb`;
-    el.querySelector(".title").textContent = c.title;
-    el.querySelector(".author").textContent = c.author || "";
-    el.querySelector("img").onclick = () => act(() => api(`/covers/${c.id}/show`, { method: "POST" }), "Wird beim nächsten Abruf angezeigt.");
-    el.querySelectorAll("button").forEach((b) => b.onclick = () => coverAction(c, b.dataset.act));
-    list.appendChild(el);
+    const img = node.querySelector("img");
+    img.src = `/api/covers/${c.id}/thumb`;
+    img.title = member ? "Jetzt in dieser Gruppe anzeigen" : "Gehört nicht zu dieser Gruppe";
+    node.querySelector(".title").textContent = c.title;
+    node.querySelector(".author").textContent = c.author || "";
+    if (member) img.onclick = () => act(() => api(`/covers/${c.id}/show`, json("POST", { groupId: g.id })), "Wird beim nächsten Abruf angezeigt.");
+    const box = node.querySelector(".member input");
+    if (box) {
+      box.checked = member;
+      box.onchange = () => {
+        const ids = new Set(g.coverIds);
+        box.checked ? ids.add(c.id) : ids.delete(c.id);
+        act(() => api(`/groups/${g.id}`, json("PATCH", { coverIds: [...ids] })));
+      };
+    }
+    node.querySelectorAll("button").forEach((b) => b.onclick = () => coverAction(c, b.dataset.act));
+    list.appendChild(node);
   });
 }
 
@@ -207,15 +321,15 @@ async function load() {
 async function act(fn, msg) {
   try {
     const result = await fn();
-    if (result && result.covers) { state = result; render(); } else { await load(); }
+    if (result && result.covers && result.groups) { state = result; render(); } else { await load(); }
     if (msg) toast(msg);
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message); await load().catch(() => {}); }
 }
 
 async function coverAction(c, action) {
   if (action === "up" || action === "down") return act(() => api(`/covers/${c.id}/move`, json("POST", { direction: action })));
   if (action === "delete") {
-    if (!confirm(`„${c.title}“ löschen?`)) return;
+    if (!confirm(`„${c.title}“ löschen? Es verschwindet aus allen Gruppen.`)) return;
     return act(() => api(`/covers/${c.id}`, { method: "DELETE" }), "Gelöscht.");
   }
   if (action === "edit") {
@@ -227,12 +341,36 @@ async function coverAction(c, action) {
   }
 }
 
-$("next").onclick = () => act(() => api("/next", { method: "POST" }));
-$("prev").onclick = () => act(() => api("/previous", { method: "POST" }));
+const patchGroup = (body, msg) => act(() => api(`/groups/${group().id}`, json("PATCH", body)), msg);
+
+$("groupSel").onchange = (e) => { groupId = e.target.value; localStorage.setItem("regalblick.group", groupId); render(); };
+$("groupNew").onclick = async () => {
+  const name = prompt("Name der neuen Gruppe, z. B. „Wohnzimmer“");
+  if (!name) return;
+  try {
+    const g = await api("/groups", json("POST", { name }));
+    groupId = g.id; localStorage.setItem("regalblick.group", groupId);
+    await load();
+    toast("Gruppe angelegt. Displays ordnest du links unter „Displays“ zu.");
+  } catch (e) { toast(e.message); }
+};
+$("groupRename").onclick = () => {
+  const name = prompt("Name der Gruppe", group().name);
+  if (name) patchGroup({ name }, "Gespeichert.");
+};
+$("groupDelete").onclick = () => {
+  const g = group();
+  if (!confirm(`Gruppe „${g.name}“ löschen? Ihre Displays wechseln in die Gruppe „Standard“.`)) return;
+  act(() => api(`/groups/${g.id}`, { method: "DELETE" }), "Gruppe gelöscht.");
+};
+$("next").onclick = () => act(() => api(`/groups/${group().id}/next`, { method: "POST" }));
+$("prev").onclick = () => act(() => api(`/groups/${group().id}/previous`, { method: "POST" }));
 for (const [id, key] of [["paused", "paused"], ["shuffle", "shuffle"], ["caption", "showCaption"]]) {
-  $(id).onchange = (e) => act(() => api("/settings", json("PATCH", { [key]: e.target.checked })));
+  $(id).onchange = (e) => patchGroup({ [key]: e.target.checked });
 }
-$("interval").onchange = (e) => act(() => api("/settings", json("PATCH", { intervalMinutes: Number(e.target.value) })), "Intervall gespeichert.");
+$("allCovers").onchange = (e) => patchGroup({ coverIds: e.target.checked ? null : state.covers.map((c) => c.id) },
+  e.target.checked ? "Die Gruppe zeigt alle Cover." : "Jetzt rechts die Cover für diese Gruppe abwählen.");
+$("interval").onchange = (e) => patchGroup({ intervalMinutes: Number(e.target.value) }, "Intervall gespeichert.");
 
 // Tabs
 document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => {

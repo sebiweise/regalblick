@@ -4,22 +4,24 @@ Ein alter, gejailbreakter Kindle zeigt im Bücherregal rotierende Buchcover. Die
 
 ## Aufbau
 
-- `src/index.ts`: Hono-Server, HTTP-Routen (`/kindle.png`, `/kindle/sleep`, `/api/*`, Web-Oberfläche), Basic Auth über `ADMIN_PASSWORD`
-- `src/store.ts`: Zustand (Cover, aktuelles Cover, Einstellungen, Kindle-Status) als `state.json` im `DATA_DIR`; Events `change` und `kindle`
-- `src/rotation.ts`: Timer für den automatischen Wechsel; `secondsUntilNextChange()` sagt dem Kindle, wie lange er schlafen darf
-- `src/render.ts`: Bild für den Kindle mit sharp
+- `src/index.ts`: Hono-Server, HTTP-Routen (offen: `/display/:id/…`, `/kindle.png`, `/group/:id/preview.png`; geschützt: `/api/*`, Web-Oberfläche), Basic Auth über `ADMIN_PASSWORD`
+- `src/store.ts`: Zustand als `state.json` im `DATA_DIR`: Cover-Bibliothek, Gruppen (Cover-Auswahl, Einstellungen, aktuelles Cover) und Displays (Gruppe, Drehung, Größe, Akku). Die Gruppe `standard` gibt es immer. Events `change` und `display`
+- `src/rotation.ts`: Timer für den automatischen Wechsel je Gruppe; `secondsUntilNextChange()` sagt einem Display, wie lange es schlafen darf
+- `src/render.ts`: Bild je Display mit sharp: Größe und Drehung aus `targetFor()`, Formate PNG (8 Bit grau) und BMP (1 Bit)
 - `src/covers.ts`: Upload und Open-Library-Abruf, speichert normalisierte JPEGs unter `DATA_DIR/covers`
 - `src/mqtt.ts`: Discovery-Konfiguration, Status-Topic, Befehle aus HA
 - `src/config.ts`: alle Umgebungsvariablen
 - `public/index.html`: Web-Oberfläche, ein Dokument ohne Build und ohne externe Abhängigkeiten
+- `public/display.html`: Vollbild-Anzeige für Tablets und Browser unter `/display/:id`
 - `kindle/extensions/regalblick/`: KUAL-Erweiterung (Shell-Skripte für den Kindle)
 
 ## Regeln
 
-- **Kindle-Bildformat:** `/kindle.png` ist immer ein PNG in Displaygröße mit genau einem Graustufen-Kanal, ohne Alpha. `eips` zeigt andere PNGs falsch oder gar nicht an. `render.test.ts` prüft das; neue Bildvarianten dort mit abdecken. Bilder laufen über `finalize()` in `render.ts`.
+- **Kindle-Bildformat:** Jedes PNG für Displays ist ein PNG in Displaygröße (auch bei Drehung) mit genau einem Graustufen-Kanal, ohne Alpha. `eips` zeigt andere PNGs falsch oder gar nicht an. `render.test.ts` prüft das; neue Bildvarianten und Formate dort mit abdecken. Bilder laufen über `finalize()` in `render.ts`.
+- **Gruppen und Displays:** Einstellungen, die das Cover betreffen, gehören zur Gruppe; was das Gerät betrifft (Drehung, Größe), zum Display. IDs von Gruppen und Displays ändern sich nach dem Anlegen nie, nur Namen.
 - **Kindle-Skripte:** POSIX `sh` (BusyBox), keine Bash-Erweiterungen, nur Werkzeuge der Kindle-Firmware (`eips`, `lipc-*`, `curl`, `rtcwake`). LF-Zeilenenden (`.gitattributes`). Die CI prüft mit ShellCheck. Firmware-Befehle unterscheiden sich je Modell: Fehler abfangen und ins Log schreiben, statt das Skript abbrechen zu lassen.
-- **Neue Einstellungen** gehören in `Settings` (`store.ts`), die API (`PATCH /api/settings`), die Web-Oberfläche, MQTT (Entität und Befehl in `mqtt.ts`) und die README.
-- **MQTT-Entitäten** brauchen eine stabile `unique_id` und `default_entity_id` (`<komponente>.regalblick_<name>`), damit Automationen der Nutzer nicht brechen. Bestehende IDs nicht umbenennen.
+- **Neue Einstellungen** einer Gruppe gehören in `Settings` (`store.ts`, `updateGroup()`), die API (`PATCH /api/groups/:id`), die Web-Oberfläche, MQTT (Entität und Befehl in `groupEntities()`/`groupCommand()` in `mqtt.ts`) und die README. Für Displays entsprechend `Display`, `updateDisplay()`, `PATCH /api/displays/:id` und `displayEntities()`/`displayCommand()`.
+- **MQTT-Entitäten** brauchen eine stabile `unique_id` und `default_entity_id` (`<komponente>.regalblick_<name>`, bei weiteren Gruppen und Displays `regalblick_<id>_<name>`), damit Automationen der Nutzer nicht brechen. Bestehende IDs nicht umbenennen; die Standardgruppe behält Topics und IDs ohne Gruppen-Präfix.
 - **Gespeicherte Daten:** Felder in `state.json` nur ergänzen und beim Laden mit Standardwerten auffüllen (`store.load()`), nichts stillschweigend verwerfen. Umbauten unter `### Daten` in `CHANGELOG.md`.
 - Die Web-Oberfläche lädt nichts aus dem Netz (keine CDN-Skripte, keine Web-Fonts); sie läuft im Heimnetz, oft ohne Internet.
 - Texte für Nutzer auf Deutsch, Code-Bezeichner auf Englisch wie im Bestand.

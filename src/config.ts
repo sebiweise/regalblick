@@ -12,14 +12,14 @@ export const config = {
   dataDir: path.resolve(process.env.DATA_DIR ?? "./data"),
   /** Öffentliche Basis-URL, unter der HA den Server erreicht (für die Bildvorschau). */
   publicUrl: (process.env.PUBLIC_URL ?? "").replace(/\/$/, ""),
-  /** Optionales Passwort für Web-UI und API (Basic Auth, Benutzer beliebig). /kindle.png bleibt offen. */
+  /** Optionales Passwort für Web-UI und API (Basic Auth, Benutzer beliebig). Bild-Endpunkte für Displays bleiben offen. */
   adminPassword: process.env.ADMIN_PASSWORD ?? "",
 
   display: {
     // Kindle Paperwhite 11. Gen (6,8"): 1236 × 1648
     width: int("DISPLAY_WIDTH", 1236),
     height: int("DISPLAY_HEIGHT", 1648),
-    /** Drehung des fertigen Bildes in Grad (0, 90, 180, 270), falls der Kindle quer steht. */
+    /** Standard-Drehung (0, 90, 180, 270) für Displays, die keine melden und keine fest eingestellt haben. */
     rotate: int("DISPLAY_ROTATE", 0),
   },
 
