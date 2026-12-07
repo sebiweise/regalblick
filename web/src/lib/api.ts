@@ -41,7 +41,7 @@ export interface AppState {
   groups: Group[];
   displays: Display[];
   /** Angaben zum Server; publicUrl ist die Adresse für Displays, falls bekannt */
-  server?: { publicUrl?: string };
+  server?: { publicUrl?: string; version?: string; installation?: string };
 }
 
 export const DEFAULT_GROUP_ID = "standard";
