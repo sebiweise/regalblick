@@ -14,8 +14,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field as FormField, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field as FormField, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 export interface Field {
   name: string;
@@ -24,6 +25,12 @@ export interface Field {
   /** Prüfung des Feldes, meist ein Schema aus @shared/schemas (z. B. requiredName) */
   schema: z.ZodType<string, string>;
   placeholder?: string;
+  /** Hinweis unter dem Feld */
+  description?: string;
+  /** Mehrzeilig, z. B. für Zitate */
+  multiline?: boolean;
+  /** Für Zahlen: numerische Tastatur auf Touch-Geräten */
+  numeric?: boolean;
 }
 
 type Values = Record<string, string>;
@@ -48,21 +55,30 @@ function AskForm({ req, onDone }: { req: AskRequest; onDone: (values: Values) =>
             key={f.name}
             name={f.name}
             control={form.control}
-            render={({ field, fieldState }) => (
-              <FormField data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor={`ask-${f.name}`}>{f.label}</FieldLabel>
-                <Input
-                  {...field}
-                  id={`ask-${f.name}`}
-                  placeholder={f.placeholder}
-                  aria-invalid={fieldState.invalid}
-                  aria-describedby={fieldState.invalid ? `ask-${f.name}-error` : undefined}
-                  autoFocus={i === 0}
-                  onFocus={(e) => e.currentTarget.select()}
-                />
-                <FieldError id={`ask-${f.name}-error`} errors={[fieldState.error]} />
-              </FormField>
-            )}
+            render={({ field, fieldState }) => {
+              const describedBy =
+                [f.description && `ask-${f.name}-hint`, fieldState.invalid && `ask-${f.name}-error`].filter(Boolean).join(" ") || undefined;
+              const common = {
+                ...field,
+                id: `ask-${f.name}`,
+                placeholder: f.placeholder,
+                "aria-invalid": fieldState.invalid,
+                "aria-describedby": describedBy,
+                autoFocus: i === 0,
+              };
+              return (
+                <FormField data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor={`ask-${f.name}`}>{f.label}</FieldLabel>
+                  {f.multiline ? (
+                    <Textarea {...common} rows={4} />
+                  ) : (
+                    <Input {...common} inputMode={f.numeric ? "numeric" : undefined} onFocus={(e) => e.currentTarget.select()} />
+                  )}
+                  {f.description && <FieldDescription id={`ask-${f.name}-hint`}>{f.description}</FieldDescription>}
+                  <FieldError id={`ask-${f.name}-error`} errors={[fieldState.error]} />
+                </FormField>
+              );
+            }}
           />
         ))}
       </FieldGroup>

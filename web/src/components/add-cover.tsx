@@ -5,12 +5,16 @@ import type { z } from "zod";
 import { ImageUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Field, FieldError } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchCover } from "@/components/search-cover";
-import { api } from "@/lib/api";
-import { uploadForm } from "@/lib/schemas";
+import { api, json, type AppState } from "@/lib/api";
+import { parseProgress, quoteForm, readingForm, uploadForm } from "@/lib/schemas";
+import { itemLabel } from "@shared/items";
+import { MAX_QUOTE } from "@shared/schemas";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -20,6 +24,7 @@ interface Props {
 
 interface AddCoverProps extends Props {
   act: (fn: () => Promise<unknown>, msg?: string) => Promise<boolean>;
+  state: AppState;
 }
 
 function UploadForm({ submit }: Props) {
@@ -27,10 +32,11 @@ function UploadForm({ submit }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const form = useForm<z.input<typeof uploadForm>, unknown, z.output<typeof uploadForm>>({
     resolver: zodResolver(uploadForm),
-    defaultValues: { file: undefined, title: "", author: "" },
+    defaultValues: { file: undefined, kind: "cover", title: "", author: "" },
   });
   const file = useWatch({ control: form.control, name: "file" });
   const fileError = form.formState.errors.file;
+  const kind = useWatch({ control: form.control, name: "kind" });
 
   function pick(f: File | undefined) {
     if (!f) return;
@@ -44,19 +50,36 @@ function UploadForm({ submit }: Props) {
     pick(e.dataTransfer.files[0]);
   }
 
-  async function upload({ file, title, author }: z.output<typeof uploadForm>) {
+  async function upload({ file, kind, title, author }: z.output<typeof uploadForm>) {
     const fd = new FormData();
     fd.append("file", file);
+    fd.append("kind", kind);
     fd.append("title", title);
     fd.append("author", author);
-    const err = await submit(() => api("/covers", { method: "POST", body: fd }), "Cover hinzugefügt.");
+    const err = await submit(() => api("/covers", { method: "POST", body: fd }), kind === "image" ? "Bild hinzugefügt." : "Cover hinzugefügt.");
     if (err) return form.setError("root", { message: err });
-    form.reset();
+    form.reset({ file: undefined, kind, title: "", author: "" });
     if (input.current) input.current.value = "";
   }
 
   return (
     <form onSubmit={(e) => void form.handleSubmit(upload)(e)} noValidate className="grid gap-3">
+      <Controller
+        name="kind"
+        control={form.control}
+        render={({ field }) => (
+          <ToggleGroup
+            type="single"
+            value={field.value}
+            onValueChange={(v) => v && field.onChange(v)}
+            aria-label="Was wird hochgeladen?"
+            className="w-fit"
+          >
+            <ToggleGroupItem value="cover">Buchcover</ToggleGroupItem>
+            <ToggleGroupItem value="image">Eigenes Bild</ToggleGroupItem>
+          </ToggleGroup>
+        )}
+      />
       <Field data-invalid={!!fileError}>
         <button
           type="button"
@@ -91,7 +114,7 @@ function UploadForm({ submit }: Props) {
         <FieldError id="file-error" errors={[fileError]} />
       </Field>
       <div className="grid gap-2 sm:grid-cols-2">
-        {(["title", "author"] as const).map((name) => (
+        {(kind === "image" ? (["title"] as const) : (["title", "author"] as const)).map((name) => (
           <Controller
             key={name}
             name={name}
@@ -100,8 +123,8 @@ function UploadForm({ submit }: Props) {
               <Field data-invalid={fieldState.invalid} className="content-start">
                 <Input
                   {...field}
-                  aria-label={name === "title" ? "Titel" : "Autor:in"}
-                  placeholder={name === "title" ? "Titel (optional)" : "Autor:in (optional)"}
+                  aria-label={name === "author" ? "Autor:in" : kind === "image" ? "Beschriftung" : "Titel"}
+                  placeholder={name === "author" ? "Autor:in (optional)" : kind === "image" ? "Beschriftung (optional)" : "Titel (optional)"}
                   aria-invalid={fieldState.invalid}
                 />
                 <FieldError errors={[fieldState.error]} />
@@ -118,16 +141,155 @@ function UploadForm({ submit }: Props) {
   );
 }
 
-export function AddCover({ submit, act }: AddCoverProps) {
+export function AddCover({ submit, act, state }: AddCoverProps) {
   const [mode, setMode] = useState("search");
   return (
     <Card>
-      <CardTitle>Cover hinzufügen</CardTitle>
-      <ToggleGroup type="single" value={mode} onValueChange={(v) => v && setMode(v)} aria-label="Art des Hinzufügens">
-        <ToggleGroupItem value="search">Suchen</ToggleGroupItem>
-        <ToggleGroupItem value="upload">Bild hochladen</ToggleGroupItem>
+      <CardTitle>Inhalt hinzufügen</CardTitle>
+      <ToggleGroup type="single" value={mode} onValueChange={(v) => v && setMode(v)} aria-label="Art des Inhalts" className="flex-wrap">
+        <ToggleGroupItem value="search">Buch suchen</ToggleGroupItem>
+        <ToggleGroupItem value="upload">Hochladen</ToggleGroupItem>
+        <ToggleGroupItem value="quote">Zitat</ToggleGroupItem>
+        <ToggleGroupItem value="reading">Gerade gelesen</ToggleGroupItem>
       </ToggleGroup>
-      {mode === "search" ? <SearchCover act={act} /> : <UploadForm submit={submit} />}
+      {mode === "search" && <SearchCover act={act} />}
+      {mode === "upload" && <UploadForm submit={submit} />}
+      {mode === "quote" && <QuoteForm submit={submit} />}
+      {mode === "reading" && <ReadingForm submit={submit} state={state} />}
     </Card>
+  );
+}
+
+/** Zitat oder kurzer Text; der Server rendert ihn als Schrift, die Größe passt sich der Länge an. */
+function QuoteForm({ submit }: Props) {
+  const form = useForm<z.input<typeof quoteForm>, unknown, z.output<typeof quoteForm>>({
+    resolver: zodResolver(quoteForm),
+    defaultValues: { text: "", author: "", title: "" },
+    mode: "onTouched",
+  });
+  const text = useWatch({ control: form.control, name: "text" });
+
+  async function save(values: z.output<typeof quoteForm>) {
+    const err = await submit(() => api("/covers/quote", json("POST", values)), "Zitat hinzugefügt.");
+    if (err) return form.setError("root", { message: err });
+    form.reset();
+  }
+
+  return (
+    <form onSubmit={(e) => void form.handleSubmit(save)(e)} noValidate className="grid gap-3">
+      <Controller
+        name="text"
+        control={form.control}
+        render={({ field, fieldState }) => (
+          <Field data-invalid={fieldState.invalid}>
+            <FieldLabel htmlFor="quote-text">Text</FieldLabel>
+            <Textarea
+              {...field}
+              id="quote-text"
+              rows={4}
+              placeholder="Ein Buch muss die Axt sein für das gefrorene Meer in uns."
+              aria-invalid={fieldState.invalid}
+              aria-describedby="quote-hint quote-error"
+            />
+            <FieldDescription id="quote-hint">
+              {text.length} von {MAX_QUOTE} Zeichen. Kürzere Texte erscheinen größer. Zeilenumbrüche bleiben erhalten.
+            </FieldDescription>
+            <FieldError id="quote-error" errors={[fieldState.error]} />
+          </Field>
+        )}
+      />
+      <div className="grid gap-2 sm:grid-cols-2">
+        {(
+          [
+            ["author", "Autor:in (optional)"],
+            ["title", "Quelle, z. B. Buchtitel (optional)"],
+          ] as const
+        ).map(([name, placeholder]) => (
+          <Controller
+            key={name}
+            name={name}
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid} className="content-start">
+                <Input {...field} aria-label={name === "author" ? "Autor:in" : "Quelle"} placeholder={placeholder} aria-invalid={fieldState.invalid} />
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        ))}
+      </div>
+      <FieldError errors={[form.formState.errors.root]} />
+      <Button type="submit" disabled={form.formState.isSubmitting} className="w-fit">
+        Zitat hinzufügen
+      </Button>
+    </form>
+  );
+}
+
+/** „Gerade gelesen“: ein Cover der Bibliothek mit optionalem Fortschritt. */
+function ReadingForm({ submit, state }: Props & { state: AppState }) {
+  const books = state.covers.filter((c) => c.kind === "cover" || c.kind === "image");
+  const form = useForm<z.input<typeof readingForm>, unknown, z.output<typeof readingForm>>({
+    resolver: zodResolver(readingForm),
+    defaultValues: { bookId: "", progress: "" },
+    mode: "onTouched",
+  });
+
+  async function save({ bookId, progress }: z.output<typeof readingForm>) {
+    const err = await submit(
+      () => api("/covers/reading", json("POST", { bookId, progress: parseProgress(progress) })),
+      "„Gerade gelesen“ hinzugefügt.",
+    );
+    if (err) return form.setError("root", { message: err });
+    form.reset();
+  }
+
+  if (!books.length) {
+    return <p className="text-sm text-muted-foreground">Füge zuerst ein Buch hinzu, über „Buch suchen“ oder „Hochladen“.</p>;
+  }
+
+  return (
+    <form onSubmit={(e) => void form.handleSubmit(save)(e)} noValidate className="grid gap-3">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+        <Controller
+          name="bookId"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid} className="content-start">
+              <FieldLabel htmlFor="reading-book">Buch</FieldLabel>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id="reading-book" className="w-full" aria-invalid={fieldState.invalid} onBlur={field.onBlur}>
+                  <SelectValue placeholder="Buch auswählen" />
+                </SelectTrigger>
+                <SelectContent>
+                  {books.map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {itemLabel(b)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        <Controller
+          name="progress"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid} className="content-start">
+              <FieldLabel htmlFor="reading-progress">Fortschritt in %</FieldLabel>
+              <Input {...field} id="reading-progress" inputMode="numeric" placeholder="optional" aria-invalid={fieldState.invalid} />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+      </div>
+      <FieldDescription>Das Display zeigt das Cover mit „Gerade gelesen“, Titel, Autor:in und, falls angegeben, einem Fortschrittsbalken.</FieldDescription>
+      <FieldError errors={[form.formState.errors.root]} />
+      <Button type="submit" disabled={form.formState.isSubmitting} className="w-fit">
+        Hinzufügen
+      </Button>
+    </form>
   );
 }

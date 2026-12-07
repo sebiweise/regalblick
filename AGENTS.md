@@ -11,6 +11,7 @@ Ein alter, gejailbreakter Kindle zeigt im Bücherregal rotierende Buchcover. Die
 - `src/covers.ts`: Upload und Open-Library-Abruf, speichert normalisierte JPEGs unter `DATA_DIR/covers`
 - `src/mqtt.ts`: Discovery-Konfiguration, Status-Topic, Befehle aus HA
 - `src/config.ts`: alle Umgebungsvariablen, mit `createEnv` (t3-env) und zod beim Start geprüft. Neue Variablen dort ins Schema, in `.env.example` und in die README; nie `process.env` direkt lesen
+- `src/items.ts`: Arten von Inhalten (`ItemKind`), `itemLabel()` und `KIND_LABELS`, gemeinsam für Server und Oberfläche (`@shared/items`)
 - `src/paging.ts`: Blättern (`paginate()`) und Filtern (`matchesQuery()`) für API und Oberfläche (`@shared/paging`); lange Listen nutzen das und `ui/pagination.tsx`
 - `src/schemas.ts`: zod-Schemas für alle API-Eingaben; die Web-Oberfläche importiert sie als `@shared/schemas` für ihre Formulare
 - `web/`: Web-Oberfläche mit React, Tailwind und shadcn/ui (`web/src/components/ui`); Vite baut sie nach `dist/public` (`vite.config.mts`), der Server liefert sie unter `/` und `/assets/` aus
@@ -20,7 +21,7 @@ Ein alter, gejailbreakter Kindle zeigt im Bücherregal rotierende Buchcover. Die
 ## Regeln
 
 - **Kindle-Bildformat:** Jedes PNG für Displays ist ein PNG in Displaygröße (auch bei Drehung) mit genau einem Graustufen-Kanal, ohne Alpha. `eips` zeigt andere PNGs falsch oder gar nicht an. `render.test.ts` prüft das; neue Bildvarianten und Formate dort mit abdecken. Bilder laufen über `finalize()` in `render.ts`.
-- **Inhalte:** Die Bibliothek (`state.covers`, API `/api/covers`) enthält Inhalte mit `kind`: `cover`, `image`, `quote`, `reading`. Typ und Name bleiben aus Kompatibilität `Cover`. Eine neue Art braucht: `ItemKind` und `itemLabel()` in `store.ts`, eine Render-Funktion in `renderCover()` und `contentKey()` (`render.ts`), Tests in `render.test.ts` (Kindle-Format), Schema und Route, die Web-Oberfläche und die README.
+- **Inhalte:** Die Bibliothek (`state.covers`, API `/api/covers`) enthält Inhalte mit `kind`: `cover`, `image`, `quote`, `reading`. Typ und Name bleiben aus Kompatibilität `Cover`. Eine neue Art braucht: `ItemKind`, `itemLabel()` und `KIND_LABELS` in `items.ts`, eine Render-Funktion in `renderCover()` und `contentKey()` (`render.ts`), Tests in `render.test.ts` (Kindle-Format), Schema und Route, die Web-Oberfläche und die README.
 - **Gruppen und Displays:** Einstellungen, die das Cover betreffen, gehören zur Gruppe; was das Gerät betrifft (Drehung, Größe), zum Display. IDs von Gruppen und Displays ändern sich nach dem Anlegen nie, nur Namen.
 - **Kindle-Skripte:** POSIX `sh` (BusyBox), keine Bash-Erweiterungen, nur Werkzeuge der Kindle-Firmware (`eips`, `lipc-*`, `curl`, `rtcwake`). LF-Zeilenenden (`.gitattributes`). Die CI prüft mit ShellCheck. Firmware-Befehle unterscheiden sich je Modell: Fehler abfangen und ins Log schreiben, statt das Skript abbrechen zu lassen.
 - **Neue Einstellungen** einer Gruppe gehören in `Settings` (`store.ts`, `updateGroup()`), die API (`PATCH /api/groups/:id` und `groupPatchBody` in `schemas.ts`), die Web-Oberfläche, MQTT (Entität und Befehl in `groupEntities()`/`groupCommand()` in `mqtt.ts`) und die README. Für Displays entsprechend `Display`, `updateDisplay()`, `PATCH /api/displays/:id` und `displayEntities()`/`displayCommand()`.
