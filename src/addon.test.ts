@@ -46,3 +46,11 @@ describe("loadAddonEnv", () => {
     expect(env).toEqual({ PORT: "9000" });
   });
 });
+
+describe("dropPrivileges", () => {
+  it("tut nichts, wenn der Prozess nicht als root läuft", async () => {
+    const { dropPrivileges } = await import("./addon.js");
+    if (process.getuid?.() === 0) return;
+    expect(await dropPrivileges()).toBe(false);
+  });
+});

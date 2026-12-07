@@ -71,7 +71,11 @@ if (befehl === "vorbereiten") {
   const appConfig = path.join(appPfad, "config.yaml");
   writeFileSync(appConfig, readFileSync(appConfig, "utf8").replace(/^version: .*$/m, `version: "${neu}"`));
   const appDocker = path.join(appPfad, "Dockerfile");
-  writeFileSync(appDocker, readFileSync(appDocker, "utf8").replace(/^(FROM \S+:)\S+$/m, `$1${neu}`));
+  const zeilen = readFileSync(appDocker, "utf8").split("\n");
+  const from = zeilen.findIndex((z) => z.startsWith("FROM "));
+  if (from < 0) fehler(`${appDocker}: FROM fehlt.`);
+  zeilen[from] = `${zeilen[from].slice(0, zeilen[from].lastIndexOf(":") + 1)}${neu}`;
+  writeFileSync(appDocker, zeilen.join("\n"));
   console.log(neu);
 } else if (befehl === "notizen") {
   const gesucht = argumente[0] ?? version;

@@ -7,8 +7,6 @@ url: https://github.com/sebiweise/regalblick
 arch:
   - amd64
   - aarch64
-startup: application
-boot: auto
 # Web-Oberfläche in der Seitenleiste von Home Assistant
 ingress: true
 ingress_port: 8080
@@ -23,7 +21,6 @@ ports_description:
 services:
   - mqtt:want
 hassio_api: true
-watchdog: http://[HOST]:[PORT:8080]/healthz
 options:
   admin_password: ""
 schema:

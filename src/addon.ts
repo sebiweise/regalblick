@@ -3,7 +3,8 @@
  * werden zu Umgebungsvariablen, bevor config.ts sie liest. Außerhalb von Home Assistant
  * (kein SUPERVISOR_TOKEN) passiert nichts.
  */
-import { readFile } from "node:fs/promises";
+import { chown, readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 
 /** Optionen der App, wie in homeassistant/regalblick/config.yaml beschrieben */
 export interface AddonOptions {
@@ -28,9 +29,11 @@ export interface MqttService {
 }
 
 /** Adresse des Ingress-Proxys von Home Assistant; nur er darf ohne Passwort an die Oberfläche. */
-export const INGRESS_PROXY_IP = "172.30.32.2";
-const OPTIONS_FILE = "/data/options.json";
-const SUPERVISOR = "http://supervisor";
+export const INGRESS_PROXY_IP = "172.30.32.2"; // NOSONAR: feste Adresse des Ingress-Proxys im internen Netz des Supervisors
+const DATA_DIR = "/data";
+const OPTIONS_FILE = `${DATA_DIR}/options.json`;
+// Die Supervisor-API gibt es nur per http im internen Docker-Netz; der Token schützt sie.
+const SUPERVISOR = "http://supervisor"; // NOSONAR
 
 /**
  * Umgebungsvariablen aus Optionen und MQTT-Dienst. Eigene MQTT-Angaben in den Optionen
@@ -104,10 +107,33 @@ export async function loadAddonEnv(env: NodeJS.ProcessEnv = process.env): Promis
   }
   const mqtt = options.mqtt_url ? undefined : await supervisor<MqttService>("/services/mqtt", token);
   const publicUrl = options.public_url ? undefined : await detectPublicUrl(token);
-  Object.assign(env, addonEnv(options, mqtt, publicUrl));
+  for (const [key, value] of Object.entries(addonEnv(options, mqtt, publicUrl))) env[key] = value;
   console.log(
     `[app] Home Assistant: MQTT ${env.MQTT_URL ? "über " + (options.mqtt_url ? "eigene Angabe" : "den Broker von Home Assistant") : "aus"}, ` +
       `Adresse für Displays ${env.PUBLIC_URL ?? "unbekannt (Option public_url setzen)"}`,
   );
   return true;
+}
+
+/**
+ * Der App-Container startet als root, weil /data in Home Assistant root gehört. Vor dem Server
+ * gibt der Prozess die Rechte ab: Datenordner an `node` übergeben, dann zu `node` wechseln.
+ */
+export async function dropPrivileges(user = "node", dir = DATA_DIR): Promise<boolean> {
+  if (process.getuid?.() !== 0 || !process.setuid || !process.setgid) return false;
+  const { uid, gid } = await idsOf(user);
+  const entries = await readdir(dir, { recursive: true });
+  await Promise.all([dir, ...entries.map((e) => path.join(dir, e))].map((p) => chown(p, uid, gid)));
+  process.setgid(gid);
+  process.setuid(uid);
+  console.log(`[app] läuft als ${user}`);
+  return true;
+}
+
+/** uid und gid aus /etc/passwd; Node kennt keine Abfrage nach Name. */
+async function idsOf(user: string): Promise<{ uid: number; gid: number }> {
+  const line = (await readFile("/etc/passwd", "utf8")).split("\n").find((l) => l.startsWith(`${user}:`));
+  const [, , uid, gid] = line?.split(":") ?? [];
+  if (!uid || !gid) throw new Error(`Benutzer ${user} fehlt in /etc/passwd`);
+  return { uid: Number(uid), gid: Number(gid) };
 }
