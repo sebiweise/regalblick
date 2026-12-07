@@ -7,6 +7,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { api, json, type AppState, type Cover, type Group } from "@/lib/api";
+import { authorField, requiredTitle } from "@shared/schemas";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -28,8 +29,8 @@ function CoverCard({ cover: c, index, state, group: g, act, filtered }: Props & 
 
   async function edit() {
     const v = await ask("Cover bearbeiten", [
-      { name: "title", label: "Titel", value: c.title, required: true },
-      { name: "author", label: "Autor:in", value: c.author ?? "" },
+      { name: "title", label: "Titel", value: c.title, schema: requiredTitle },
+      { name: "author", label: "Autor:in", value: c.author ?? "", schema: authorField },
     ]);
     if (v) await act(() => api(`/covers/${c.id}`, json("PATCH", v)), "Gespeichert.");
   }

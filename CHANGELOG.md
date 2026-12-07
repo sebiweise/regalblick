@@ -13,12 +13,14 @@ Regeln für diese Datei:
 
 ### Neu
 
+- Formulare prüfen Eingaben schon beim Tippen und zeigen die Meldung direkt am Feld, etwa „Mindestens 1 Minute.“ beim Intervall oder „Bitte einen Namen eingeben.“ beim Umbenennen. Server und Oberfläche nutzen dieselben Regeln.
 - Bücher nach Titel, Autor:in oder ISBN bei Open Library suchen: Treffer mit Cover-Vorschau, ein Klick fügt das Buch hinzu. Findet die Suche zu einer ISBN nichts, holt ein Knopf das Cover direkt über die ISBN.
 - Filter über der Cover-Liste: findet Cover nach Titel oder Autor:in, auch ohne Umlaute („schatzing“ findet „Schätzing“).
 
 ### Geändert
 
 - „Cover hinzufügen“ hat jetzt die Bereiche „Suchen“ und „Bild hochladen“; das eigene ISBN-Feld entfällt, die Suche nimmt ISBNs mit.
+- API: Ungültige Eingaben werden mit 400 und einer verständlichen Meldung abgelehnt, statt still korrigiert oder ignoriert zu werden. Schalter wie `paused` müssen `true`/`false` sein; bisher wurde `"false"` als eingeschaltet gelesen.
 - Web-Oberfläche neu gebaut (React mit shadcn/ui): Knöpfe, Auswahlmenüs und Felder haben überall dieselbe Höhe, Symbole statt Schriftzeichen auf den Knöpfen, eigene Auswahlmenüs und Dialoge in den Farben von Regalblick. Funktionen und Adressen bleiben gleich.
 
 ## [0.1.1] - 2026-12-07

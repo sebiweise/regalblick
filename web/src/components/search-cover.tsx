@@ -1,9 +1,15 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, Plus, Search } from "lucide-react";
+import { useForm } from "react-hook-form";
+import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { CardDescription } from "@/components/ui/card";
+import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { api, json } from "@/lib/api";
+import { searchForm } from "@/lib/schemas";
+import { parseIsbn } from "@shared/schemas";
 
 interface SearchResult {
   coverId: number;
@@ -16,34 +22,30 @@ interface Props {
   act: (fn: () => Promise<unknown>, msg?: string) => Promise<boolean>;
 }
 
-const looksLikeIsbn = (q: string) => /^(?:\d{9}[\dX]|\d{13})$/i.test(q.replace(/[\s-]/g, ""));
-
 /** Bücher bei Open Library suchen (Titel, Autor:in oder ISBN) und mit einem Klick hinzufügen. */
 export function SearchCover({ act }: Props) {
-  const [query, setQuery] = useState("");
   const [searched, setSearched] = useState("");
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<Set<number>>(new Set());
   const [adding, setAdding] = useState<number | null>(null);
+  const form = useForm<z.input<typeof searchForm>, unknown, z.output<typeof searchForm>>({
+    resolver: zodResolver(searchForm),
+    defaultValues: { q: "" },
+    // Fehler erst nach dem ersten Absenden, dann bei jeder Eingabe neu prüfen
+    reValidateMode: "onChange",
+  });
+  const error = form.formState.errors.q;
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    const q = query.trim();
-    if (q.length < 2) return setError("Bitte mindestens zwei Zeichen eingeben.");
-    setBusy(true);
-    setError(null);
+  const onSubmit = form.handleSubmit(async ({ q }) => {
     try {
       setResults(await api<SearchResult[]>(`/search?q=${encodeURIComponent(q)}`));
       setSearched(q);
     } catch (err) {
       setResults(null);
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
+      form.setError("q", { message: (err as Error).message });
     }
-  }
+  });
 
   async function add(r: SearchResult) {
     setAdding(r.coverId);
@@ -65,31 +67,28 @@ export function SearchCover({ act }: Props) {
 
   return (
     <div className="grid gap-3">
-      <form onSubmit={onSubmit} role="search" className="flex gap-2">
-        <Input
-          aria-label="Titel, Autor:in oder ISBN"
-          placeholder="Titel, Autor:in oder ISBN"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-invalid={!!error || undefined}
-          aria-describedby={error ? "search-error" : undefined}
-        />
-        <Button type="submit" disabled={busy}>
-          <Search /> Suchen
-        </Button>
+      <form onSubmit={onSubmit} role="search" noValidate className="grid gap-2">
+        <Field data-invalid={!!error} className="flex gap-2">
+          <Input
+            {...form.register("q")}
+            aria-label="Titel, Autor:in oder ISBN"
+            placeholder="Titel, Autor:in oder ISBN"
+            aria-invalid={!!error}
+            aria-describedby={error ? "search-error" : undefined}
+          />
+          <Button type="submit" disabled={form.formState.isSubmitting}>
+            <Search /> Suchen
+          </Button>
+        </Field>
+        <FieldError id="search-error" errors={[error]} />
       </form>
-      {error && (
-        <p id="search-error" role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
 
       {results && (
         <div aria-live="polite" className="grid gap-3">
           <p className="text-sm text-muted-foreground">
             {results.length ? `${results.length} Treffer mit Cover für „${searched}“` : `Keine Treffer mit Cover für „${searched}“.`}
           </p>
-          {!results.length && looksLikeIsbn(searched) && (
+          {!results.length && parseIsbn(searched) && (
             <Button variant="outline" className="w-fit" onClick={addByIsbn} disabled={busy}>
               Cover direkt per ISBN holen
             </Button>

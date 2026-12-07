@@ -12,7 +12,8 @@ const backend = `http://localhost:${process.env.PORT ?? 8080}`;
 export default defineConfig({
   root: path.join(root, "web"),
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { "@": path.join(root, "web/src") } },
+  // @shared: Schemas aus src/, die Server und Oberfläche gemeinsam nutzen (nur zod, nichts aus Node)
+  resolve: { alias: { "@shared": path.join(root, "src"), "@": path.join(root, "web/src") } },
   build: { outDir: path.join(root, "dist/public"), emptyOutDir: true },
   server: {
     proxy: Object.fromEntries(["/api", "/group", "/display", "/kindle", "/kindle.png"].map((p) => [p, backend])),

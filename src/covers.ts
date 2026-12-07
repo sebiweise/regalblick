@@ -2,9 +2,10 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import sharp, { type Metadata } from "sharp";
+import { MAX_UPLOAD_BYTES, parseIsbn } from "./schemas.js";
 import { coversDir, store, type Cover } from "./store.js";
 
-const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+export { parseIsbn };
 
 /** Prüft, ob die Daten ein lesbares Bild sind, und speichert sie normalisiert als JPEG. */
 async function saveImage(id: string, data: Buffer): Promise<string> {
@@ -52,12 +53,6 @@ async function fetchOpenLibrary(url: string, timeoutMs: number, notFound: string
   if (res.status === 404) throw new HttpError(404, notFound);
   if (!res.ok) throw new HttpError(502, `Open Library antwortet mit ${res.status}.`);
   return res;
-}
-
-/** ISBN aus einer Eingabe, sofern sie wie eine aussieht (10 oder 13 Stellen, Bindestriche egal). */
-export function parseIsbn(input: string): string | undefined {
-  const isbn = input.replace(/[\s-]/g, "").toUpperCase();
-  return /^(?:\d{9}[\dX]|\d{13})$/.test(isbn) ? isbn : undefined;
 }
 
 export interface SearchResult {

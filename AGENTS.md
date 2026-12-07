@@ -11,6 +11,7 @@ Ein alter, gejailbreakter Kindle zeigt im Bücherregal rotierende Buchcover. Die
 - `src/covers.ts`: Upload und Open-Library-Abruf, speichert normalisierte JPEGs unter `DATA_DIR/covers`
 - `src/mqtt.ts`: Discovery-Konfiguration, Status-Topic, Befehle aus HA
 - `src/config.ts`: alle Umgebungsvariablen
+- `src/schemas.ts`: zod-Schemas für alle API-Eingaben; die Web-Oberfläche importiert sie als `@shared/schemas` für ihre Formulare
 - `web/`: Web-Oberfläche mit React, Tailwind und shadcn/ui (`web/src/components/ui`); Vite baut sie nach `dist/public` (`vite.config.mts`), der Server liefert sie unter `/` und `/assets/` aus
 - `public/display.html`: Vollbild-Anzeige für Tablets und Browser unter `/display/:id`
 - `kindle/extensions/regalblick/`: KUAL-Erweiterung (Shell-Skripte für den Kindle)
@@ -20,11 +21,11 @@ Ein alter, gejailbreakter Kindle zeigt im Bücherregal rotierende Buchcover. Die
 - **Kindle-Bildformat:** Jedes PNG für Displays ist ein PNG in Displaygröße (auch bei Drehung) mit genau einem Graustufen-Kanal, ohne Alpha. `eips` zeigt andere PNGs falsch oder gar nicht an. `render.test.ts` prüft das; neue Bildvarianten und Formate dort mit abdecken. Bilder laufen über `finalize()` in `render.ts`.
 - **Gruppen und Displays:** Einstellungen, die das Cover betreffen, gehören zur Gruppe; was das Gerät betrifft (Drehung, Größe), zum Display. IDs von Gruppen und Displays ändern sich nach dem Anlegen nie, nur Namen.
 - **Kindle-Skripte:** POSIX `sh` (BusyBox), keine Bash-Erweiterungen, nur Werkzeuge der Kindle-Firmware (`eips`, `lipc-*`, `curl`, `rtcwake`). LF-Zeilenenden (`.gitattributes`). Die CI prüft mit ShellCheck. Firmware-Befehle unterscheiden sich je Modell: Fehler abfangen und ins Log schreiben, statt das Skript abbrechen zu lassen.
-- **Neue Einstellungen** einer Gruppe gehören in `Settings` (`store.ts`, `updateGroup()`), die API (`PATCH /api/groups/:id`), die Web-Oberfläche, MQTT (Entität und Befehl in `groupEntities()`/`groupCommand()` in `mqtt.ts`) und die README. Für Displays entsprechend `Display`, `updateDisplay()`, `PATCH /api/displays/:id` und `displayEntities()`/`displayCommand()`.
+- **Neue Einstellungen** einer Gruppe gehören in `Settings` (`store.ts`, `updateGroup()`), die API (`PATCH /api/groups/:id` und `groupPatchBody` in `schemas.ts`), die Web-Oberfläche, MQTT (Entität und Befehl in `groupEntities()`/`groupCommand()` in `mqtt.ts`) und die README. Für Displays entsprechend `Display`, `updateDisplay()`, `PATCH /api/displays/:id` und `displayEntities()`/`displayCommand()`.
 - **MQTT-Entitäten** brauchen eine stabile `unique_id` und `default_entity_id` (`<komponente>.regalblick_<name>`, bei weiteren Gruppen und Displays `regalblick_<id>_<name>`), damit Automationen der Nutzer nicht brechen. Bestehende IDs nicht umbenennen; die Standardgruppe behält Topics und IDs ohne Gruppen-Präfix.
 - **Gespeicherte Daten:** Felder in `state.json` nur ergänzen und beim Laden mit Standardwerten auffüllen (`store.load()`), nichts stillschweigend verwerfen. Umbauten unter `### Daten` in `CHANGELOG.md`.
 - Die Web-Oberfläche lädt nichts aus dem Netz (keine CDN-Skripte, keine Web-Fonts); sie läuft im Heimnetz, oft ohne Internet. Alles kommt ins Bundle, Schrift ist die Systemschrift.
-- **Web-Oberfläche:** Bedienelemente aus `web/src/components/ui` (shadcn/ui), nicht selbst gebaut. Knöpfe, Felder und Auswahlmenüs haben dieselbe Höhe (`h-9`, bei Touch `pointer-coarse:h-11`), damit Zeilen bündig sind. Symbol-Knöpfe brauchen ein `aria-label` mit Bezug zum Objekt. Farben nur über die Tokens in `web/src/index.css`.
+- **Web-Oberfläche:** Bedienelemente aus `web/src/components/ui` (shadcn/ui), nicht selbst gebaut. Formulare mit react-hook-form, `zodResolver` und den Schemas aus `@shared/schemas`, Meldungen über `Field`/`FieldError` am Feld. `src/schemas.ts` importiert nur `zod`, weil es auch im Browser läuft. Knöpfe, Felder und Auswahlmenüs haben dieselbe Höhe (`h-9`, bei Touch `pointer-coarse:h-11`), damit Zeilen bündig sind. Symbol-Knöpfe brauchen ein `aria-label` mit Bezug zum Objekt. Farben nur über die Tokens in `web/src/index.css`.
 - Texte für Nutzer auf Deutsch, Code-Bezeichner auf Englisch wie im Bestand.
 
 ## Arbeitsweise

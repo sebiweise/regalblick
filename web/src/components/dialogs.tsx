@@ -1,4 +1,7 @@
-import { createContext, useCallback, useContext, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Controller, useForm } from "react-hook-form";
+import { z } from "zod";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,15 +14,70 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field as FormField, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 export interface Field {
   name: string;
   label: string;
   value?: string;
-  required?: boolean;
+  /** Prüfung des Feldes, meist ein Schema aus @shared/schemas (z. B. requiredName) */
+  schema: z.ZodType<string, string>;
   placeholder?: string;
+}
+
+type Values = Record<string, string>;
+
+/** Formular im Dialog: react-hook-form mit dem zod-Schema der Felder, Meldungen direkt am Feld. */
+function AskForm({ req, onDone }: { req: AskRequest; onDone: (values: Values) => void }) {
+  const schema = useMemo(() => z.object(Object.fromEntries(req.fields.map((f) => [f.name, f.schema]))), [req]);
+  const form = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: Object.fromEntries(req.fields.map((f) => [f.name, f.value ?? ""])),
+    mode: "onTouched",
+  });
+
+  return (
+    <form onSubmit={form.handleSubmit(onDone)} noValidate className="grid gap-4">
+      <DialogHeader>
+        <DialogTitle>{req.title}</DialogTitle>
+      </DialogHeader>
+      <FieldGroup>
+        {req.fields.map((f, i) => (
+          <Controller
+            key={f.name}
+            name={f.name}
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <FormField data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor={`ask-${f.name}`}>{f.label}</FieldLabel>
+                <Input
+                  {...field}
+                  id={`ask-${f.name}`}
+                  placeholder={f.placeholder}
+                  aria-invalid={fieldState.invalid}
+                  aria-describedby={fieldState.invalid ? `ask-${f.name}-error` : undefined}
+                  autoFocus={i === 0}
+                  onFocus={(e) => e.currentTarget.select()}
+                />
+                <FieldError id={`ask-${f.name}-error`} errors={[fieldState.error]} />
+              </FormField>
+            )}
+          />
+        ))}
+      </FieldGroup>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="outline">
+            Abbrechen
+          </Button>
+        </DialogClose>
+        <Button type="submit" disabled={form.formState.isSubmitting}>
+          {req.okLabel}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
 }
 
 interface AskRequest {
@@ -37,7 +95,7 @@ interface ConfirmRequest {
 }
 
 interface Dialogs {
-  /** Ein Dialog für Namen und Texte. Liefert die Werte (getrimmt) oder null bei Abbrechen. */
+  /** Ein Dialog für Namen und Texte. Liefert die geprüften Werte (getrimmt) oder null bei Abbrechen. */
   ask: (title: string, fields: Field[], okLabel?: string) => Promise<Record<string, string> | null>;
   /** Nachfrage vor einer Aktion, die sich nicht rückgängig machen lässt. */
   confirm: (title: string, description: string, action: string) => Promise<boolean>;
@@ -69,12 +127,6 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
     setAskReq(null);
   }
 
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    closeAsk(Object.fromEntries(askReq!.fields.map((f) => [f.name, String(data.get(f.name) ?? "").trim()])));
-  }
-
   function closeConfirm(ok: boolean) {
     confirmReq?.resolve(ok);
     setConfirmReq(null);
@@ -86,39 +138,7 @@ export function DialogsProvider({ children }: { children: ReactNode }) {
 
       <Dialog open={!!askReq} onOpenChange={(open) => !open && closeAsk(null)}>
         <DialogContent aria-describedby={undefined}>
-          {askReq && (
-            <form onSubmit={submit} className="grid gap-4">
-              <DialogHeader>
-                <DialogTitle>{askReq.title}</DialogTitle>
-              </DialogHeader>
-              {askReq.fields.map((f, i) => (
-                <div key={f.name} className="grid gap-2">
-                  <Label htmlFor={`ask-${f.name}`}>{f.label}</Label>
-                  <Input
-                    id={`ask-${f.name}`}
-                    name={f.name}
-                    defaultValue={f.value ?? ""}
-                    placeholder={f.placeholder}
-                    required={f.required}
-                    // Nur Leerzeichen gilt als leer
-                    pattern={f.required ? String.raw`.*\S.*` : undefined}
-                    title={f.required ? "Darf nicht leer sein." : undefined}
-                    maxLength={200}
-                    autoFocus={i === 0}
-                    onFocus={(e) => e.currentTarget.select()}
-                  />
-                </div>
-              ))}
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button type="button" variant="outline">
-                    Abbrechen
-                  </Button>
-                </DialogClose>
-                <Button type="submit">{askReq.okLabel}</Button>
-              </DialogFooter>
-            </form>
-          )}
+          {askReq && <AskForm req={askReq} onDone={closeAsk} />}
         </DialogContent>
       </Dialog>
 
