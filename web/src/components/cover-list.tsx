@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import { api, json, type AppState, type Cover, type Group } from "@/lib/api";
+import { matchesQuery, paginate } from "@shared/paging";
 import { authorField, requiredTitle } from "@shared/schemas";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +18,8 @@ interface Props {
   act: (fn: () => Promise<unknown>, msg?: string) => Promise<boolean>;
 }
 
-/** Für die Suche: Kleinbuchstaben ohne Akzente, damit „schatzing“ auch „Schätzing“ findet. */
-const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+/** Cover je Seite; ein Vielfaches von 2, 3 und 4, damit die letzte Zeile in jeder Spaltenzahl voll ist */
+const PAGE_SIZE = 24;
 
 function CoverCard({ cover: c, index, state, group: g, act, filtered }: Props & { cover: Cover; index: number; filtered: boolean }) {
   const { ask, confirm } = useDialogs();
@@ -119,16 +121,18 @@ function CoverCard({ cover: c, index, state, group: g, act, filtered }: Props & 
 export function CoverList(props: Props) {
   const { state } = props;
   const [filter, setFilter] = useState("");
-  const needle = fold(filter.trim());
+  const [page, setPage] = useState(1);
+  const filtered = filter.trim() !== "";
   // Index in der ganzen Bibliothek, damit Sortieren und Grenzen stimmen
-  const shown = state.covers
-    .map((c, index) => ({ c, index }))
-    .filter(({ c }) => !needle || fold(`${c.title} ${c.author ?? ""}`).includes(needle));
+  const matching = state.covers.map((c, index) => ({ c, index })).filter(({ c }) => matchesQuery(filter, c.title, c.author));
+  // paginate() rückt auf die letzte Seite, wenn die aktuelle durch Löschen wegfällt
+  const current = paginate(matching, page, PAGE_SIZE);
+  const shown = current.items;
 
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <CardTitle>Cover ({needle ? `${shown.length} von ${state.covers.length}` : state.covers.length})</CardTitle>
+        <CardTitle>Cover ({filtered ? `${matching.length} von ${state.covers.length}` : state.covers.length})</CardTitle>
         {state.covers.length > 0 && (
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -138,7 +142,10 @@ export function CoverList(props: Props) {
               placeholder="Titel oder Autor:in filtern"
               className="pl-9"
               value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+              onChange={(e) => {
+                setFilter(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
         )}
@@ -149,12 +156,13 @@ export function CoverList(props: Props) {
       {shown.length > 0 ? (
         <ul id="list" data-poll-guard className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3.5">
           {shown.map(({ c, index }) => (
-            <CoverCard key={c.id} cover={c} index={index} filtered={!!needle} {...props} />
+            <CoverCard key={c.id} cover={c} index={index} filtered={filtered} {...props} />
           ))}
         </ul>
       ) : state.covers.length > 0 ? null : (
         <p className="p-6 text-center text-muted-foreground">Noch keine Cover. Such oben nach einem Buch oder lade ein Bild hoch.</p>
       )}
+      <Pagination page={current.page} pages={current.pages} onPageChange={setPage} label="Cover der Bibliothek" />
     </Card>
   );
 }

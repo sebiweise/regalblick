@@ -25,7 +25,7 @@ Die Displays holen nur ein fertiges Bild in ihrer Größe ab. Die ganze Logik li
 ## Funktionen
 
 - Bücher nach Titel, Autor:in oder ISBN bei Open Library suchen und mit einem Klick hinzufügen, oder eigene Bilder hochladen (Drag & Drop)
-- Eigene Bibliothek nach Titel oder Autor:in filtern
+- Eigene Bibliothek nach Titel oder Autor:in filtern, Suche und Bibliothek mit Seiten
 - Reihenfolge ändern, Titel/Autor bearbeiten, Cover sofort anzeigen
 - Automatische Rotation mit einstellbarem Intervall, Pause und Zufallsmodus
 - Optional Titel und Autor:in unter dem Cover
@@ -204,7 +204,8 @@ Bodys werden geprüft (Schemas in `src/schemas.ts`). Ungültige Eingaben beantwo
 | `GET` | `/api/state` | Kompletter Zustand: Cover, Gruppen, Displays |
 | `POST` | `/api/covers` | Upload (`multipart/form-data`: `file`, `title`, `author`) |
 | `POST` | `/api/covers/isbn` | `{ "isbn": "…" }` |
-| `GET` | `/api/search?q=…` | Bücher mit Cover bei Open Library suchen (Titel, Autor:in oder ISBN), bis zu 24 Treffer `{ coverId, title, author, year }` |
+| `GET` | `/api/covers?page=1&pageSize=24&q=…` | Bibliothek seitenweise, optional nach Titel oder Autor:in gefiltert: `{ items, page, pageSize, pages, total }` (`pageSize` höchstens 100) |
+| `GET` | `/api/search?q=…&page=1` | Bücher mit Cover bei Open Library suchen (Titel, Autor:in oder ISBN), 24 Treffer je Seite: `{ results: [{ coverId, title, author, year }], page, pages, total }` |
 | `GET` | `/api/search/cover/:coverId` | Vorschaubild eines Treffers, über den Server geholt |
 | `POST` | `/api/covers/openlibrary` | Treffer übernehmen, `{ "coverId", "title", "author" }` |
 | `PATCH` | `/api/covers/:id` | `{ "title", "author" }` |

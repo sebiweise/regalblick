@@ -64,17 +64,35 @@ export interface SearchResult {
 }
 
 interface OpenLibrarySearch {
+  numFound?: number;
   docs?: { title?: string; author_name?: string[]; cover_i?: number; first_publish_year?: number }[];
 }
 
-const SEARCH_LIMIT = 24;
+/** Treffer je Seite bei Open Library. Ohne Cover fallen welche weg, eine Seite zeigt also höchstens so viele. */
+export const SEARCH_PAGE_SIZE = 24;
+/** Open Library liefert über die Suche nicht beliebig weit; mehr Seiten sind auch selten sinnvoll. */
+export const SEARCH_MAX_PAGES = 40;
 
-/** Sucht Bücher mit Cover bei Open Library, nach Titel, Autor:in oder ISBN. */
-export async function searchOpenLibrary(query: string): Promise<SearchResult[]> {
+export interface SearchPage {
+  results: SearchResult[];
+  page: number;
+  /** Seiten insgesamt, geschätzt aus der Trefferzahl von Open Library */
+  pages: number;
+  /** Treffer bei Open Library insgesamt, auch ohne Cover */
+  total: number;
+}
+
+/** Sucht Bücher mit Cover bei Open Library, nach Titel, Autor:in oder ISBN, seitenweise. */
+export async function searchOpenLibrary(query: string, page = 1): Promise<SearchPage> {
   const q = query.trim();
   if (q.length < 2) throw new HttpError(400, "Bitte mindestens zwei Zeichen eingeben.");
   if (q.length > 200) throw new HttpError(400, "Suchbegriff ist zu lang.");
-  const params = new URLSearchParams({ fields: "title,author_name,cover_i,first_publish_year", limit: "40" });
+  if (!Number.isSafeInteger(page) || page < 1 || page > SEARCH_MAX_PAGES) throw new HttpError(400, "Ungültige Seite.");
+  const params = new URLSearchParams({
+    fields: "title,author_name,cover_i,first_publish_year",
+    limit: String(SEARCH_PAGE_SIZE),
+    page: String(page),
+  });
   const isbn = parseIsbn(q);
   if (isbn) params.set("isbn", isbn);
   else params.set("q", q);
@@ -92,9 +110,9 @@ export async function searchOpenLibrary(query: string): Promise<SearchResult[]> 
       author: doc.author_name?.slice(0, 3).join(", ") || undefined,
       year: doc.first_publish_year,
     });
-    if (results.length === SEARCH_LIMIT) break;
   }
-  return results;
+  const total = data.numFound ?? results.length;
+  return { results, page, pages: Math.min(Math.max(1, Math.ceil(total / SEARCH_PAGE_SIZE)), SEARCH_MAX_PAGES), total };
 }
 
 function parseCoverId(value: unknown): number {

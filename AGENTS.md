@@ -11,6 +11,7 @@ Ein alter, gejailbreakter Kindle zeigt im Bücherregal rotierende Buchcover. Die
 - `src/covers.ts`: Upload und Open-Library-Abruf, speichert normalisierte JPEGs unter `DATA_DIR/covers`
 - `src/mqtt.ts`: Discovery-Konfiguration, Status-Topic, Befehle aus HA
 - `src/config.ts`: alle Umgebungsvariablen, mit `createEnv` (t3-env) und zod beim Start geprüft. Neue Variablen dort ins Schema, in `.env.example` und in die README; nie `process.env` direkt lesen
+- `src/paging.ts`: Blättern (`paginate()`) und Filtern (`matchesQuery()`) für API und Oberfläche (`@shared/paging`); lange Listen nutzen das und `ui/pagination.tsx`
 - `src/schemas.ts`: zod-Schemas für alle API-Eingaben; die Web-Oberfläche importiert sie als `@shared/schemas` für ihre Formulare
 - `web/`: Web-Oberfläche mit React, Tailwind und shadcn/ui (`web/src/components/ui`); Vite baut sie nach `dist/public` (`vite.config.mts`), der Server liefert sie unter `/` und `/assets/` aus
 - `public/display.html`: Vollbild-Anzeige für Tablets und Browser unter `/display/:id`

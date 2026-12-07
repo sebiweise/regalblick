@@ -44,10 +44,23 @@ describe("searchOpenLibrary", () => {
         { cover_i: 8 },
       ],
     });
-    expect(await searchOpenLibrary("Schwarm")).toEqual([
+    expect((await searchOpenLibrary("Schwarm")).results).toEqual([
       { coverId: 42, title: "Der Schwarm", author: "Frank Schätzing", year: 2004 },
       { coverId: 7, title: "Viele", author: "A, B, C", year: undefined },
     ]);
+  });
+
+  it("fragt die gewünschte Seite ab und schätzt die Seitenzahl aus numFound", async () => {
+    const calls = stubFetch({ numFound: 100, docs: [] });
+    expect(await searchOpenLibrary("Schwarm", 3)).toEqual({ results: [], page: 3, pages: 5, total: 100 });
+    expect(new URL(calls[0]!).searchParams.get("page")).toBe("3");
+    expect(new URL(calls[0]!).searchParams.get("limit")).toBe("24");
+  });
+
+  it("begrenzt die Seitenzahl und lehnt Seiten dahinter ab", async () => {
+    stubFetch({ numFound: 1_000_000, docs: [] });
+    expect((await searchOpenLibrary("a b")).pages).toBe(40);
+    await expect(searchOpenLibrary("a b", 41)).rejects.toMatchObject({ status: 400 });
   });
 
   it("lehnt zu kurze Suchbegriffe ab, ohne Open Library zu fragen", async () => {

@@ -17,6 +17,7 @@ import {
   searchThumbnail,
 } from "./covers.js";
 import { startMqtt, stopMqtt } from "./mqtt.js";
+import { matchesQuery, paginate } from "./paging.js";
 import {
   coverIdParam,
   coverPatchBody,
@@ -25,6 +26,7 @@ import {
   groupCreateBody,
   groupPatchBody,
   isbnBody,
+  listQuery,
   moveBody,
   openLibraryBody,
   searchQuery,
@@ -165,6 +167,12 @@ async function readJson<T = Record<string, unknown>>(c: Context): Promise<T> {
 
 api.get("/state", (c) => c.json(store.snapshot()));
 
+/** Bibliothek seitenweise, optional gefiltert nach Titel oder Autor:in: { items, page, pageSize, pages, total } */
+api.get("/covers", (c) => {
+  const { page, pageSize, q } = parse(listQuery, c.req.query());
+  return c.json(paginate(store.covers.filter((cv) => matchesQuery(q, cv.title, cv.author)), page, pageSize));
+});
+
 // ---- Cover
 
 api.post("/covers", async (c) => {
@@ -184,7 +192,10 @@ api.post("/covers/isbn", async (c) => {
 });
 
 /** Bücher bei Open Library suchen (Titel, Autor:in oder ISBN); nur Treffer mit Cover. */
-api.get("/search", async (c) => c.json(await searchOpenLibrary(parse(searchQuery, c.req.query()).q)));
+api.get("/search", async (c) => {
+  const { q, page } = parse(searchQuery, c.req.query());
+  return c.json(await searchOpenLibrary(q, page));
+});
 
 /** Vorschaubild eines Suchtreffers, über den Server geholt. */
 api.get("/search/cover/:coverId", async (c) => {

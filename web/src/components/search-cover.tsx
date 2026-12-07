@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Check, Plus, Search } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CardDescription } from "@/components/ui/card";
 import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import { api, json } from "@/lib/api";
 import { searchForm } from "@/lib/schemas";
 import { parseIsbn } from "@shared/schemas";
@@ -18,6 +19,13 @@ interface SearchResult {
   year?: number;
 }
 
+interface SearchPage {
+  results: SearchResult[];
+  page: number;
+  pages: number;
+  total: number;
+}
+
 interface Props {
   act: (fn: () => Promise<unknown>, msg?: string) => Promise<boolean>;
 }
@@ -25,8 +33,11 @@ interface Props {
 /** Bücher bei Open Library suchen (Titel, Autor:in oder ISBN) und mit einem Klick hinzufügen. */
 export function SearchCover({ act }: Props) {
   const [searched, setSearched] = useState("");
-  const [results, setResults] = useState<SearchResult[] | null>(null);
+  const [result, setResult] = useState<SearchPage | null>(null);
+  const results = result?.results ?? null;
   const [busy, setBusy] = useState(false);
+  const [loadingPage, setLoadingPage] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
   const [added, setAdded] = useState<Set<number>>(new Set());
   const [adding, setAdding] = useState<number | null>(null);
   const form = useForm<z.input<typeof searchForm>, unknown, z.output<typeof searchForm>>({
@@ -37,15 +48,30 @@ export function SearchCover({ act }: Props) {
   });
   const error = form.formState.errors.q;
 
+  const fetchPage = (q: string, page: number) => api<SearchPage>(`/search?q=${encodeURIComponent(q)}&page=${page}`);
+
   const onSubmit = form.handleSubmit(async ({ q }) => {
     try {
-      setResults(await api<SearchResult[]>(`/search?q=${encodeURIComponent(q)}`));
+      setResult(await fetchPage(q, 1));
       setSearched(q);
     } catch (err) {
-      setResults(null);
+      setResult(null);
       form.setError("q", { message: (err as Error).message });
     }
   });
+
+  /** Andere Seite derselben Suche; danach zum Anfang der Treffer, damit man nicht unten landet. */
+  async function goToPage(page: number) {
+    setLoadingPage(true);
+    try {
+      setResult(await fetchPage(searched, page));
+      top.current?.scrollIntoView({ block: "nearest" });
+    } catch (err) {
+      form.setError("q", { message: (err as Error).message });
+    } finally {
+      setLoadingPage(false);
+    }
+  }
 
   async function add(r: SearchResult) {
     setAdding(r.coverId);
@@ -62,7 +88,7 @@ export function SearchCover({ act }: Props) {
     setBusy(true);
     const ok = await act(() => api("/covers/isbn", json("POST", { isbn: searched })), "Cover hinzugefügt.");
     setBusy(false);
-    if (ok) setResults(null);
+    if (ok) setResult(null);
   }
 
   return (
@@ -83,12 +109,16 @@ export function SearchCover({ act }: Props) {
         <FieldError id="search-error" errors={[error]} />
       </form>
 
-      {results && (
-        <div aria-live="polite" className="grid gap-3">
+      {result && results && (
+        <div ref={top} aria-live="polite" aria-busy={loadingPage} className="grid scroll-mt-4 gap-3">
           <p className="text-sm text-muted-foreground">
-            {results.length ? `${results.length} Treffer mit Cover für „${searched}“` : `Keine Treffer mit Cover für „${searched}“.`}
+            {result.total === 0 || (result.pages === 1 && !results.length)
+              ? `Keine Treffer mit Cover für „${searched}“.`
+              : result.pages > 1
+                ? `${result.total} Treffer für „${searched}“ · Seite ${result.page} von ${result.pages}, ${results.length ? `${results.length} davon mit Cover` : "hier keiner mit Cover"}`
+                : `${results.length} Treffer mit Cover für „${searched}“`}
           </p>
-          {!results.length && parseIsbn(searched) && (
+          {!results.length && result.page === 1 && parseIsbn(searched) && (
             <Button variant="outline" className="w-fit" onClick={addByIsbn} disabled={busy}>
               Cover direkt per ISBN holen
             </Button>
@@ -123,6 +153,7 @@ export function SearchCover({ act }: Props) {
               })}
             </ul>
           )}
+          <Pagination page={result.page} pages={result.pages} onPageChange={goToPage} disabled={loadingPage} label="Suchergebnisse" />
         </div>
       )}
       <CardDescription>Cover, Titel und Autor:in kommen von Open Library. Nicht jedes deutsche Buch ist dort vorhanden.</CardDescription>
