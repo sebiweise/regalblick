@@ -36,7 +36,7 @@ export const env = createEnv({
       .pipe(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)], { error: "muss 0, 90, 180 oder 270 sein" }))
       .default(0),
 
-    MQTT_URL: z.url({ protocol: /^(mqtts?|wss?)$/, error: "muss mit mqtt://, mqtts://, ws:// oder wss:// beginnen" }).optional(),
+    MQTT_URL: z.url({ protocol: /^(mqtts?|wss?)$/, error: "braucht ein Schema: mqtt, mqtts, ws oder wss (z. B. mqtt://192.168.1.20:1883)" }).optional(),
     MQTT_USERNAME: z.string().optional(),
     MQTT_PASSWORD: z.string().optional(),
     MQTT_DISCOVERY_PREFIX: z.string().default("homeassistant"),
