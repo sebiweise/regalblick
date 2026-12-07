@@ -11,6 +11,8 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+## [0.1.0] - 2026-12-07
+
 ### Neu
 
 - Erste Version: Server mit Web-Oberfläche zum Hochladen, Sortieren und Anzeigen von Buchcovern, Cover per ISBN von Open Library.
