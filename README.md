@@ -24,7 +24,8 @@ Die Displays holen nur ein fertiges Bild in ihrer Größe ab. Die ganze Logik li
 
 ## Funktionen
 
-- Cover hochladen (Drag & Drop) oder per ISBN von Open Library holen
+- Bücher nach Titel, Autor:in oder ISBN bei Open Library suchen und mit einem Klick hinzufügen, oder eigene Bilder hochladen (Drag & Drop)
+- Eigene Bibliothek nach Titel oder Autor:in filtern
 - Reihenfolge ändern, Titel/Autor bearbeiten, Cover sofort anzeigen
 - Automatische Rotation mit einstellbarem Intervall, Pause und Zufallsmodus
 - Optional Titel und Autor:in unter dem Cover
@@ -201,6 +202,9 @@ Ein Log liegt unter `/mnt/us/extensions/regalblick/regalblick.log`.
 | `GET` | `/api/state` | Kompletter Zustand: Cover, Gruppen, Displays |
 | `POST` | `/api/covers` | Upload (`multipart/form-data`: `file`, `title`, `author`) |
 | `POST` | `/api/covers/isbn` | `{ "isbn": "…" }` |
+| `GET` | `/api/search?q=…` | Bücher mit Cover bei Open Library suchen (Titel, Autor:in oder ISBN), bis zu 24 Treffer `{ coverId, title, author, year }` |
+| `GET` | `/api/search/cover/:coverId` | Vorschaubild eines Treffers, über den Server geholt |
+| `POST` | `/api/covers/openlibrary` | Treffer übernehmen, `{ "coverId", "title", "author" }` |
 | `PATCH` | `/api/covers/:id` | `{ "title", "author" }` |
 | `DELETE` | `/api/covers/:id` | Cover löschen |
 | `POST` | `/api/covers/:id/move` | `{ "direction": "up" \| "down" }` |

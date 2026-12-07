@@ -1,16 +1,20 @@
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
 import { ImageUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { api, json } from "@/lib/api";
+import { SearchCover } from "@/components/search-cover";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface Props {
   /** Aktion ausführen; liefert null bei Erfolg, sonst die Fehlermeldung fürs Formular. */
   submit: (fn: () => Promise<unknown>, msg: string) => Promise<string | null>;
+}
+
+interface AddCoverProps extends Props {
+  act: (fn: () => Promise<unknown>, msg?: string) => Promise<boolean>;
 }
 
 function FormError({ msg }: { msg: string | null }) {
@@ -104,47 +108,16 @@ function UploadForm({ submit }: Props) {
   );
 }
 
-function IsbnForm({ submit }: Props) {
-  const [isbn, setIsbn] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    const err = await submit(() => api("/covers/isbn", json("POST", { isbn })), "Cover hinzugefügt.");
-    setBusy(false);
-    setError(err);
-    if (!err) setIsbn("");
-  }
-
-  return (
-    <form onSubmit={onSubmit} className="grid gap-3">
-      <Label htmlFor="isbn" className="sr-only">
-        ISBN
-      </Label>
-      <div className="flex gap-2">
-        <Input id="isbn" inputMode="numeric" placeholder="ISBN, z. B. 978-3-446-26897-0" value={isbn} onChange={(e) => setIsbn(e.target.value)} />
-        <Button type="submit" disabled={busy}>
-          Hinzufügen
-        </Button>
-      </div>
-      <FormError msg={error} />
-      <CardDescription>Cover, Titel und Autor:in kommen von Open Library. Nicht jedes deutsche Buch ist dort vorhanden.</CardDescription>
-    </form>
-  );
-}
-
-export function AddCover({ submit }: Props) {
-  const [mode, setMode] = useState("upload");
+export function AddCover({ submit, act }: AddCoverProps) {
+  const [mode, setMode] = useState("search");
   return (
     <Card>
       <CardTitle>Cover hinzufügen</CardTitle>
       <ToggleGroup type="single" value={mode} onValueChange={(v) => v && setMode(v)} aria-label="Art des Hinzufügens">
+        <ToggleGroupItem value="search">Suchen</ToggleGroupItem>
         <ToggleGroupItem value="upload">Bild hochladen</ToggleGroupItem>
-        <ToggleGroupItem value="isbn">Per ISBN</ToggleGroupItem>
       </ToggleGroup>
-      {mode === "upload" ? <UploadForm submit={submit} /> : <IsbnForm submit={submit} />}
+      {mode === "search" ? <SearchCover act={act} /> : <UploadForm submit={submit} />}
     </Card>
   );
 }
