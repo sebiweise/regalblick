@@ -26,12 +26,12 @@ function CoverCard({ cover: c, index, state, group: g, act }: Props & { cover: C
       { name: "title", label: "Titel", value: c.title, required: true },
       { name: "author", label: "Autor:in", value: c.author ?? "" },
     ]);
-    if (v) act(() => api(`/covers/${c.id}`, json("PATCH", v)), "Gespeichert.");
+    if (v) await act(() => api(`/covers/${c.id}`, json("PATCH", v)), "Gespeichert.");
   }
 
   async function remove() {
     if (await confirm(`${label} löschen?`, "Es verschwindet aus allen Gruppen.", "Löschen")) {
-      act(() => api(`/covers/${c.id}`, { method: "DELETE" }), "Gelöscht.");
+      await act(() => api(`/covers/${c.id}`, { method: "DELETE" }), "Gelöscht.");
     }
   }
 
@@ -39,7 +39,7 @@ function CoverCard({ cover: c, index, state, group: g, act }: Props & { cover: C
     const ids = new Set(g.coverIds);
     if (checked) ids.add(c.id);
     else ids.delete(c.id);
-    act(() => api(`/groups/${g.id}`, json("PATCH", { coverIds: [...ids] })));
+    void act(() => api(`/groups/${g.id}`, json("PATCH", { coverIds: [...ids] })));
   }
 
   const img = (

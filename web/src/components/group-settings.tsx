@@ -35,7 +35,7 @@ export function GroupSettings({ state, group, act }: Props) {
     const value = Number(draft);
     setDraft(null);
     if (draft === null || !Number.isInteger(value) || value === s.intervalMinutes) return;
-    patch({ intervalMinutes: value }, "Intervall gespeichert.");
+    void patch({ intervalMinutes: value }, "Intervall gespeichert.");
   }
 
   return (

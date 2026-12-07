@@ -29,12 +29,12 @@ export function GroupPanel({ state, group, onSelect, act }: Props) {
 
   async function rename() {
     const v = await ask("Gruppe umbenennen", [{ name: "name", label: "Name", value: group.name, required: true }]);
-    if (v) act(() => api(`/groups/${group.id}`, json("PATCH", { name: v.name })), "Gespeichert.");
+    if (v) await act(() => api(`/groups/${group.id}`, json("PATCH", { name: v.name })), "Gespeichert.");
   }
 
   async function remove() {
     if (await confirm(`Gruppe „${group.name}“ löschen?`, "Ihre Displays wechseln in die Gruppe „Standard“.", "Löschen")) {
-      act(() => api(`/groups/${group.id}`, { method: "DELETE" }), "Gruppe gelöscht.");
+      await act(() => api(`/groups/${group.id}`, { method: "DELETE" }), "Gruppe gelöscht.");
     }
   }
 

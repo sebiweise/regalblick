@@ -18,7 +18,7 @@ function DisplayItem({ d, state, act }: Props & { d: Display }) {
 
   async function rename() {
     const v = await ask("Display umbenennen", [{ name: "name", label: "Name", value: d.name, required: true }]);
-    if (v) patch({ name: v.name }, "Gespeichert.");
+    if (v) await patch({ name: v.name }, "Gespeichert.");
   }
 
   // Ohne Nachfrage: Ein entferntes Display meldet sich beim nächsten Abruf von selbst wieder.
