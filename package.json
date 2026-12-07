@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "@t3-oss/env-core": "^0.13.11",
     "hono": "^4.13.23",
     "mqtt": "^5.17.0",
     "sharp": "^0.35.6",

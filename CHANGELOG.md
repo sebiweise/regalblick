@@ -20,6 +20,7 @@ Regeln für diese Datei:
 ### Geändert
 
 - „Cover hinzufügen“ hat jetzt die Bereiche „Suchen“ und „Bild hochladen“; das eigene ISBN-Feld entfällt, die Suche nimmt ISBNs mit.
+- Umgebungsvariablen werden beim Start geprüft. Ein ungültiger Wert, etwa `PORT=abc` oder `MQTT_URL` ohne `mqtt://`, beendet den Server mit einer verständlichen Liste, statt still den Standardwert zu nehmen.
 - API: Ungültige Eingaben werden mit 400 und einer verständlichen Meldung abgelehnt, statt still korrigiert oder ignoriert zu werden. Schalter wie `paused` müssen `true`/`false` sein; bisher wurde `"false"` als eingeschaltet gelesen.
 - Web-Oberfläche neu gebaut (React mit shadcn/ui): Knöpfe, Auswahlmenüs und Felder haben überall dieselbe Höhe, Symbole statt Schriftzeichen auf den Knöpfen, eigene Auswahlmenüs und Dialoge in den Farben von Regalblick. Funktionen und Adressen bleiben gleich.
 
