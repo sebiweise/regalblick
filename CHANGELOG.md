@@ -11,6 +11,8 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+## [0.2.1] - 2026-12-07
+
 ### Neu
 
 - Fußzeile mit der laufenden Version und Installationsart (Docker, Home-Assistant-App), Links zu Anleitung, Änderungen, Releases und Lizenz. „Fehler melden“ öffnet ein GitHub-Issue mit der Vorlage und trägt die Version schon ein; „Wunsch äußern“ ebenso mit der Vorlage für Wünsche.
