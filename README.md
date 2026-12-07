@@ -61,7 +61,7 @@ pnpm dev
 
 ### Umgebungsvariablen
 
-Alle Variablen mit Erklärung stehen in [`.env.example`](.env.example).
+Alle Variablen mit Erklärung stehen in [`.env.example`](.env.example). Der Server prüft sie beim Start ([t3-env](https://env.t3.gg) mit zod). Passt ein Wert nicht, etwa `DISPLAY_ROTATE=45` oder `MQTT_URL` ohne `mqtt://`, beendet er sich mit einer Liste der falschen Variablen. Leere Werte gelten als nicht gesetzt.
 
 | Variable | Standard | Beschreibung |
 | --- | --- | --- |
