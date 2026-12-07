@@ -11,7 +11,7 @@
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #171614; --card: #211f1c; --ink: #ece8e1; --muted: #a39d93; --line: #34312c; --accent: #6fae99; --accent-ink: #10201b; }
+    :root { --bg: #171614; --card: #211f1c; --ink: #ece8e1; --muted: #a39d93; --line: #34312c; --accent: #6fae99; --accent-ink: #10201b; --danger: #e8806f; }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -33,6 +33,7 @@
   button.danger { color: var(--danger); }
   button.small { padding: 3px 8px; font-size: 13px; }
   button:disabled { opacity: .5; cursor: default; }
+  :is(button, a, input, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   input[type=text], input[type=number], select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
   select { width: auto; }
   label.toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
@@ -41,7 +42,8 @@
   .cover { border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: grid; gap: 6px; position: relative; background: var(--bg); }
   .cover.current { outline: 2px solid var(--accent); outline-offset: 1px; }
   .cover.out img { opacity: .35; }
-  .cover img { width: 100%; aspect-ratio: 2/3; object-fit: contain; background: #fff; border-radius: 4px; cursor: pointer; }
+  .cover img { width: 100%; aspect-ratio: 2/3; object-fit: contain; background: #fff; border-radius: 4px; display: block; }
+  .cover .show { padding: 0; border: 0; background: none; border-radius: 4px; }
   .cover .title { font-weight: 600; font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
   .cover .author { color: var(--muted); font-size: 13px; }
   .cover .actions { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -50,7 +52,7 @@
   .badge { position: absolute; top: 12px; left: 12px; background: var(--accent); color: var(--accent-ink); font-size: 12px; padding: 2px 7px; border-radius: 99px; }
   .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
   .tabs button[aria-selected=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  .drop { border: 2px dashed var(--line); border-radius: 8px; padding: 18px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop { width: 100%; font: inherit; background: none; border: 2px dashed var(--line); border-radius: 8px; padding: 18px; text-align: center; color: var(--muted); cursor: pointer; }
   .drop.over { border-color: var(--accent); color: var(--accent); }
   #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: .95; }
@@ -78,8 +80,8 @@
       <div class="row">
         <select id="groupSel" aria-label="Gruppe wählen" style="flex:1"></select>
         <button id="groupNew" class="small" title="Neue Gruppe">＋ Neu</button>
-        <button id="groupRename" class="small" title="Gruppe umbenennen">✎</button>
-        <button id="groupDelete" class="small danger" title="Gruppe löschen">✕</button>
+        <button id="groupRename" class="small" title="Gruppe umbenennen" aria-label="Gruppe umbenennen">✎</button>
+        <button id="groupDelete" class="small danger" title="Gruppe löschen" aria-label="Gruppe löschen">✕</button>
       </div>
       <p class="muted" style="margin:0">Alle Displays einer Gruppe zeigen dieselben Cover mit denselben Einstellungen.</p>
       <img id="preview" class="preview" alt="Aktuelles Bild der Gruppe" />
@@ -128,8 +130,7 @@
         <button role="tab" aria-selected="false" data-tab="isbn">Per ISBN</button>
       </div>
       <form id="uploadForm" class="stack">
-        <div id="drop" class="drop">Bild hierher ziehen oder <u>auswählen</u><br /><span id="fileName" class="muted"></span></div>
-        <label for="file" class="sr-only">Bilddatei</label>
+        <button type="button" id="drop" class="drop">Bild hierher ziehen oder <u>auswählen</u><br /><span id="fileName" class="muted"></span></button>
         <input type="file" id="file" accept="image/*" hidden />
         <div class="row" style="flex-wrap: nowrap;">
           <label for="upTitle" class="sr-only">Titel</label>
@@ -242,18 +243,18 @@ function renderDisplays() {
       const rotSel = el("select", { "aria-label": `Drehung von ${d.name}` },
         ...ROTATIONS.map(([v, label]) => el("option", { value: String(v), textContent: label, selected: String(v) === String(d.rotation) })));
       rotSel.onchange = () => act(() => api(`/displays/${d.id}`, json("PATCH", { rotation: rotSel.value === "device" ? "device" : Number(rotSel.value) })), "Drehung geändert.");
-      const rename = el("button", { className: "small", textContent: "✎", title: "Umbenennen" });
+      const rename = el("button", { className: "small", textContent: "✎", title: "Umbenennen", "aria-label": `${d.name} umbenennen` });
       rename.onclick = () => {
         const name = prompt("Name des Displays", d.name);
         if (name) act(() => api(`/displays/${d.id}`, json("PATCH", { name })), "Gespeichert.");
       };
-      const remove = el("button", { className: "small danger", textContent: "✕", title: "Entfernen" });
+      const remove = el("button", { className: "small danger", textContent: "✕", title: "Entfernen", "aria-label": `${d.name} entfernen` });
       remove.onclick = () => {
         if (confirm(`„${d.name}“ entfernen? Meldet es sich wieder, erscheint es neu in der Gruppe „Standard“.`)) {
           act(() => api(`/displays/${d.id}`, { method: "DELETE" }), "Entfernt.");
         }
       };
-      const view = el("a", { href: `/display/${d.id}/image.png?preview=1`, target: "_blank", className: "muted", textContent: "Bild ansehen" });
+      const view = el("a", { href: `/display/${d.id}/image.png?preview=1`, target: "_blank", className: "muted", textContent: "Bild ansehen", "aria-label": `Bild von ${d.name} ansehen` });
       const rotationInfo = d.rotation === "device" ? `vom Gerät (${d.reportedRotation ?? 0}°)` : `${d.rotation}° fest`;
       return el("div", { className: "display" },
         el("div", { className: "row", style: "justify-content: space-between" },
@@ -300,12 +301,21 @@ function renderCovers(g) {
       </div>`;
     const img = node.querySelector("img");
     img.src = `/api/covers/${c.id}/thumb`;
-    img.title = member ? "Jetzt in dieser Gruppe anzeigen" : "Gehört nicht zu dieser Gruppe";
+    if (member) {
+      // Ein Knopf statt eines klickbaren Bildes, damit es auch per Tastatur und Screenreader geht.
+      const show = el("button", { type: "button", className: "show", title: "Jetzt in dieser Gruppe anzeigen",
+        "aria-label": `„${c.title}“ jetzt anzeigen` });
+      img.replaceWith(show);
+      show.append(img);
+      show.onclick = () => act(() => api(`/covers/${c.id}/show`, json("POST", { groupId: g.id })), "Wird beim nächsten Abruf angezeigt.");
+    } else {
+      img.title = "Gehört nicht zu dieser Gruppe";
+    }
     node.querySelector(".title").textContent = c.title;
     node.querySelector(".author").textContent = c.author || "";
-    if (member) img.onclick = () => act(() => api(`/covers/${c.id}/show`, json("POST", { groupId: g.id })), "Wird beim nächsten Abruf angezeigt.");
     const box = node.querySelector(".member input");
     if (box) {
+      box.setAttribute("aria-label", `„${c.title}“ in dieser Gruppe`);
       box.checked = member;
       box.onchange = () => {
         const ids = new Set(g.coverIds);
@@ -313,7 +323,11 @@ function renderCovers(g) {
         act(() => api(`/groups/${g.id}`, json("PATCH", { coverIds: [...ids] })));
       };
     }
-    node.querySelectorAll("button").forEach((b) => b.onclick = () => coverAction(c, b.dataset.act));
+    const labels = { up: "nach vorne", down: "nach hinten", edit: "bearbeiten", delete: "löschen" };
+    node.querySelectorAll("button[data-act]").forEach((b) => {
+      b.setAttribute("aria-label", `„${c.title}“ ${labels[b.dataset.act]}`);
+      b.onclick = () => coverAction(c, b.dataset.act);
+    });
     list.appendChild(node);
   });
 }

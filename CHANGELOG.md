@@ -11,6 +11,12 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- Web-Oberfläche ohne Maus bedienbar: Bild für den Upload auswählen und ein Cover sofort anzeigen gehen jetzt auch per Tastatur, mit sichtbarem Fokus.
+- Screenreader lesen die Symbol-Knöpfe (✎, ✕, ↑, ↓) mit ihrer Aktion und dem Cover- oder Display-Namen vor statt nur des Zeichens.
+- Löschen-Knöpfe sind im dunklen Erscheinungsbild wieder gut lesbar.
+
 ## [0.1.0] - 2026-12-07
 
 ### Neu
