@@ -11,6 +11,8 @@ import {
   addFromIsbn,
   addFromOpenLibrary,
   addFromUpload,
+  addQuote,
+  addReading,
   deleteCover,
   HttpError,
   searchOpenLibrary,
@@ -29,12 +31,15 @@ import {
   listQuery,
   moveBody,
   openLibraryBody,
+  quoteBody,
+  readingBody,
   searchQuery,
   showBody,
+  uploadMeta,
 } from "./schemas.js";
 import { CONTENT_TYPES, renderGroup, targetFor, thumbnail, type ImageFormat } from "./render.js";
 import { secondsUntilNextChange, startRotation } from "./rotation.js";
-import { clampSize, DEFAULT_DISPLAY_ID, DEFAULT_GROUP_ID, parseRotation, store } from "./store.js";
+import { clampSize, DEFAULT_DISPLAY_ID, DEFAULT_GROUP_ID, itemLabel, parseRotation, store } from "./store.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(here, "../public");
@@ -169,8 +174,11 @@ api.get("/state", (c) => c.json(store.snapshot()));
 
 /** Bibliothek seitenweise, optional gefiltert nach Titel oder Autor:in: { items, page, pageSize, pages, total } */
 api.get("/covers", (c) => {
-  const { page, pageSize, q } = parse(listQuery, c.req.query());
-  return c.json(paginate(store.covers.filter((cv) => matchesQuery(q, cv.title, cv.author)), page, pageSize));
+  const { page, pageSize, q, kind } = parse(listQuery, c.req.query());
+  const matching = store.covers.filter(
+    (cv) => (!kind || cv.kind === kind) && matchesQuery(q, cv.title, cv.author, cv.text, itemLabel(cv, store.getCover(cv.bookId ?? ""))),
+  );
+  return c.json(paginate(matching, page, pageSize));
 });
 
 // ---- Cover
@@ -179,12 +187,20 @@ api.post("/covers", async (c) => {
   const body = await c.req.parseBody();
   const file = body.file;
   if (!(file instanceof File)) throw new HttpError(400, "Feld 'file' fehlt.");
+  const meta = parse(uploadMeta, { title: body.title, author: body.author, kind: body.kind });
   const cover = await addFromUpload(Buffer.from(await file.arrayBuffer()), {
-    title: String(body.title ?? "") || file.name.replace(/\.[^.]+$/, ""),
-    author: body.author ? String(body.author) : undefined,
+    kind: meta.kind,
+    title: meta.title || file.name.replace(/\.[^.]+$/, ""),
+    author: meta.author || undefined,
   });
   return c.json(cover, 201);
 });
+
+/** Zitat oder kurzer Text. Body: { text, author?, title? (Quelle) } */
+api.post("/covers/quote", async (c) => c.json(await addQuote(await body(c, quoteBody)), 201));
+
+/** „Gerade gelesen“ zu einem Cover der Bibliothek. Body: { bookId, progress? } */
+api.post("/covers/reading", async (c) => c.json(await addReading(await body(c, readingBody)), 201));
 
 api.post("/covers/isbn", async (c) => {
   const { isbn, ...meta } = await body(c, isbnBody);

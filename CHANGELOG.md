@@ -13,6 +13,7 @@ Regeln für diese Datei:
 
 ### Neu
 
+- Neue Inhaltsarten neben Buchcovern: eigene Bilder, Zitate und kurze Texte (als Schrift gerendert, die Größe passt sich der Länge an) und „Gerade gelesen“ (Cover mit Titel, Autor:in und optionalem Fortschrittsbalken). In Home Assistant erscheinen sie in der Auswahl des aktuellen Covers. Die Web-Oberfläche dafür folgt; bis dahin legt die API sie an (`POST /api/covers/quote`, `POST /api/covers/reading`, Upload mit `kind=image`).
 - Seiten für die Suche bei Open Library und für die Cover-Liste (24 je Seite). Die API liefert die Bibliothek mit `GET /api/covers?page=…&pageSize=…&q=…` ebenfalls seitenweise.
 - Formulare prüfen Eingaben schon beim Tippen und zeigen die Meldung direkt am Feld, etwa „Mindestens 1 Minute.“ beim Intervall oder „Bitte einen Namen eingeben.“ beim Umbenennen. Server und Oberfläche nutzen dieselben Regeln.
 - Bücher nach Titel, Autor:in oder ISBN bei Open Library suchen: Treffer mit Cover-Vorschau, ein Klick fügt das Buch hinzu. Findet die Suche zu einer ISBN nichts, holt ein Knopf das Cover direkt über die ISBN.
@@ -24,6 +25,10 @@ Regeln für diese Datei:
 - Umgebungsvariablen werden beim Start geprüft. Ein ungültiger Wert, etwa `PORT=abc` oder `MQTT_URL` ohne `mqtt://`, beendet den Server mit einer verständlichen Liste, statt still den Standardwert zu nehmen.
 - API: Ungültige Eingaben werden mit 400 und einer verständlichen Meldung abgelehnt, statt still korrigiert oder ignoriert zu werden. Schalter wie `paused` müssen `true`/`false` sein; bisher wurde `"false"` als eingeschaltet gelesen.
 - Web-Oberfläche neu gebaut (React mit shadcn/ui): Knöpfe, Auswahlmenüs und Felder haben überall dieselbe Höhe, Symbole statt Schriftzeichen auf den Knöpfen, eigene Auswahlmenüs und Dialoge in den Farben von Regalblick. Funktionen und Adressen bleiben gleich.
+
+### Daten
+
+- Inhalte in `state.json` haben jetzt das Feld `kind`. Bestehende Cover bekommen beim ersten Start `kind: "cover"`; sonst ändert sich nichts.
 
 ## [0.1.1] - 2026-12-07
 

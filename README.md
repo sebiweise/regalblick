@@ -25,6 +25,7 @@ Die Displays holen nur ein fertiges Bild in ihrer Größe ab. Die ganze Logik li
 ## Funktionen
 
 - Bücher nach Titel, Autor:in oder ISBN bei Open Library suchen und mit einem Klick hinzufügen, oder eigene Bilder hochladen (Drag & Drop)
+- Neben Buchcovern weitere Inhalte: eigene Bilder (Fotos, Zeichnungen), Zitate und kurze Texte (als Schrift gerendert, Größe passt sich an) und „Gerade gelesen“ (Cover mit Titel, Autor:in und Fortschrittsbalken)
 - Eigene Bibliothek nach Titel oder Autor:in filtern, Suche und Bibliothek mit Seiten
 - Reihenfolge ändern, Titel/Autor bearbeiten, Cover sofort anzeigen
 - Automatische Rotation mit einstellbarem Intervall, Pause und Zufallsmodus
@@ -202,14 +203,16 @@ Bodys werden geprüft (Schemas in `src/schemas.ts`). Ungültige Eingaben beantwo
 | `GET` | `/kindle.png?id=…`, `/kindle/sleep?id=…` | Kurzform; ohne `id` gilt das Display `kindle` |
 | `GET` | `/group/:id/preview.png` | Aktuelles Bild einer Gruppe in Standardgröße |
 | `GET` | `/api/state` | Kompletter Zustand: Cover, Gruppen, Displays |
-| `POST` | `/api/covers` | Upload (`multipart/form-data`: `file`, `title`, `author`) |
+| `POST` | `/api/covers` | Upload (`multipart/form-data`: `file`, `title`, `author`, `kind` = `cover` oder `image`) |
+| `POST` | `/api/covers/quote` | Zitat, `{ "text", "author", "title" (Quelle) }`, Text höchstens 600 Zeichen |
+| `POST` | `/api/covers/reading` | „Gerade gelesen“ zu einem Cover der Bibliothek, `{ "bookId", "progress" (0–100, optional) }` |
 | `POST` | `/api/covers/isbn` | `{ "isbn": "…" }` |
 | `GET` | `/api/covers?page=1&pageSize=24&q=…` | Bibliothek seitenweise, optional nach Titel oder Autor:in gefiltert: `{ items, page, pageSize, pages, total }` (`pageSize` höchstens 100) |
 | `GET` | `/api/search?q=…&page=1` | Bücher mit Cover bei Open Library suchen (Titel, Autor:in oder ISBN), 24 Treffer je Seite: `{ results: [{ coverId, title, author, year }], page, pages, total }` |
 | `GET` | `/api/search/cover/:coverId` | Vorschaubild eines Treffers, über den Server geholt |
 | `POST` | `/api/covers/openlibrary` | Treffer übernehmen, `{ "coverId", "title", "author" }` |
-| `PATCH` | `/api/covers/:id` | `{ "title", "author" }` |
-| `DELETE` | `/api/covers/:id` | Cover löschen |
+| `PATCH` | `/api/covers/:id` | `{ "title", "author" }`, bei Zitaten auch `"text"`, bei „Gerade gelesen“ `"bookId"` und `"progress"` (`null` entfernt ihn) |
+| `DELETE` | `/api/covers/:id` | Inhalt löschen; bei einem Buch auch seine „Gerade gelesen“-Einträge |
 | `POST` | `/api/covers/:id/move` | `{ "direction": "up" \| "down" }` |
 | `POST` | `/api/covers/:id/show` | Cover sofort anzeigen, `{ "groupId" }` (ohne: Standardgruppe) |
 | `POST` | `/api/groups` | Gruppe anlegen, `{ "name" }` |

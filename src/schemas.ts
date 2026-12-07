@@ -71,9 +71,45 @@ const rotationField = z.union([z.literal("device"), z.coerce.number().pipe(z.uni
 
 const sizeField = z.coerce.number().int().min(64, "Mindestens 64 Pixel.").max(4096, "Höchstens 4096 Pixel.");
 
+// ---- Inhaltsarten
+
+export const ITEM_KIND_VALUES = ["cover", "image", "quote", "reading"] as const;
+export const kindField = z.enum(ITEM_KIND_VALUES, { error: "Art muss cover, image, quote oder reading sein." });
+
+export const MAX_QUOTE = 600;
+export const quoteTextField = z
+  .string({ error: "Bitte einen Text eingeben." })
+  .trim()
+  .min(1, "Bitte einen Text eingeben.")
+  .max(MAX_QUOTE, `Text: höchstens ${MAX_QUOTE} Zeichen, sonst wird die Schrift auf dem Display zu klein.`);
+export const sourceField = text(MAX_TEXT, "Quelle");
+export const progressField = z.coerce
+  .number({ error: "Fortschritt muss eine Zahl sein." })
+  .int("Fortschritt in ganzen Prozent.")
+  .min(0, "Fortschritt zwischen 0 und 100 %.")
+  .max(100, "Fortschritt zwischen 0 und 100 %.");
+const bookIdField = z.string({ error: "Bitte ein Buch auswählen." }).min(1, "Bitte ein Buch auswählen.");
+
 // ---- Request-Bodies
 
-export const coverPatchBody = z.object({ title: titleField.optional(), author: authorField.optional() });
+/** Felder des Uploads (multipart); die Datei prüft der Server beim Lesen des Bildes. */
+export const uploadMeta = z.object({
+  title: titleField.default(""),
+  author: authorField.default(""),
+  kind: z.enum(["cover", "image"], { error: "Art muss cover oder image sein." }).default("cover"),
+});
+export const quoteBody = z.object({ text: quoteTextField, author: authorField.optional(), title: sourceField.optional() });
+export const readingBody = z.object({ bookId: bookIdField, progress: progressField.optional() });
+export const coverPatchBody = z.object({
+  title: titleField.optional(),
+  author: authorField.optional(),
+  /** nur bei Zitaten */
+  text: quoteTextField.optional(),
+  /** nur bei „Gerade gelesen“ */
+  bookId: bookIdField.optional(),
+  /** nur bei „Gerade gelesen“; null entfernt den Fortschritt */
+  progress: progressField.nullable().optional(),
+});
 export const isbnBody = z.object({ isbn: isbnField, title: titleField.optional(), author: authorField.optional() });
 export const openLibraryBody = z.object({ coverId: coverIdField, title: titleField.optional(), author: authorField.optional() });
 export const moveBody = z.object({ direction: z.enum(["up", "down"], { error: 'Richtung muss "up" oder "down" sein.' }) });
@@ -115,6 +151,8 @@ export const listQuery = z.object({
     .max(MAX_PAGE_SIZE, `Seitengröße höchstens ${MAX_PAGE_SIZE}.`)
     .default(DEFAULT_PAGE_SIZE),
   q: z.string().trim().max(MAX_TEXT, "Suchbegriff ist zu lang.").default(""),
+  /** Nur Inhalte dieser Art, z. B. kind=quote */
+  kind: kindField.optional(),
 });
 export const coverIdParam = coverIdField;
 

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import mqtt, { type MqttClient } from "mqtt";
 import { config } from "./config.js";
 import { defaultTarget, imageKey, targetFor } from "./render.js";
-import { DEFAULT_GROUP_ID, parseRotation, store, type Display, type Group } from "./store.js";
+import { DEFAULT_GROUP_ID, itemLabel, parseRotation, store, type Display, type Group } from "./store.js";
 
 const { baseTopic: base, discoveryPrefix, deviceId, deviceName } = config.mqtt;
 
@@ -73,7 +73,8 @@ function uniqueLabels<T>(items: readonly T[], label: (item: T) => string): { lab
   });
 }
 
-const coverOptions = (g: Group) => uniqueLabels(store.groupCovers(g), (c) => (c.author ? `${c.title} – ${c.author}` : c.title));
+// Cover behalten ihre bisherigen Namen (Titel – Autor:in); Zitate und „Gerade gelesen“ bekommen eigene
+const coverOptions = (g: Group) => uniqueLabels(store.groupCovers(g), (c) => itemLabel(c, store.getCover(c.bookId ?? "")));
 const groupOptions = () => uniqueLabels(store.groups, (g) => g.name);
 
 type EntityList = [component: string, objectId: string, payload: Record<string, unknown>][];

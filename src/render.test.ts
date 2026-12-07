@@ -2,14 +2,15 @@ import path from "node:path";
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
 import { config } from "./config.js";
-import { encodeBmp1, renderCover, renderPlaceholder, targetFor, type RenderTarget } from "./render.js";
+import { encodeBmp1, renderCover, renderPlaceholder, targetFor, thumbnail, wrapText, type RenderTarget } from "./render.js";
 import { coversDir, store, type Cover } from "./store.js";
 
 const { width, height } = config.display;
 
-const cover: Cover = { id: "x", title: "Test", file: "test.png", addedAt: new Date().toISOString() };
+const cover: Cover = { id: "x", kind: "cover", title: "Test", file: "test.png", addedAt: new Date().toISOString() };
 const captioned: Cover = {
   id: "y",
+  kind: "cover",
   title: "Ein sehr langer Titel <mit> Sonderzeichen & mehr, der gekürzt werden muss",
   author: "Autorin",
   file: "test.png",
@@ -90,6 +91,49 @@ describe("render", () => {
     expect(bmp.length).toBe(62 + 4 * 2);
     expect(bmp[62]).toBe(0b1110_0000); // erste gespeicherte Zeile = untere, weiß
     expect(bmp[66]).toBe(0); // obere Zeile schwarz
+  });
+});
+
+describe("render: Inhaltsarten", () => {
+  const quote: Cover = {
+    id: "q",
+    kind: "quote",
+    title: "Die Verwandlung",
+    author: "Franz Kafka",
+    text: "Als Gregor Samsa eines Morgens aus unruhigen Träumen erwachte, fand er sich in seinem Bett zu einem ungeheueren Ungeziefer verwandelt. <&>",
+    addedAt: new Date().toISOString(),
+  };
+
+  it.each([0, 90] as const)("rendert ein Zitat im Kindle-Format (Drehung %i°)", async (rotation) => {
+    await expectKindlePng(await renderCover(quote, true, target({ rotation })));
+  });
+
+  it("rendert auch sehr lange Zitate und solche ohne Autor:in", async () => {
+    await expectKindlePng(await renderCover({ ...quote, author: undefined, title: "", text: "Wort ".repeat(120) }, false));
+    const bmp = await renderCover(quote, false, target({ width: 800, height: 480, format: "bmp" }));
+    expect(bmp.readInt32LE(18)).toBe(800);
+  });
+
+  it("rendert „Gerade gelesen“ mit und ohne Fortschritt, auch gedreht", async () => {
+    const book = await store.addCover({ kind: "cover", title: "Der Schwarm", author: "Frank Schätzing", file: "test.png" });
+    const reading: Cover = { id: "r", kind: "reading", title: "", bookId: book.id, progress: 42, addedAt: new Date().toISOString() };
+    await expectKindlePng(await renderCover(reading, false));
+    await expectKindlePng(await renderCover({ ...reading, progress: undefined }, false, target({ rotation: 270 })));
+    await expectKindlePng(await renderCover({ ...reading, bookId: "fehlt" }, false));
+    const thumb = await sharp(await thumbnail(reading)).metadata();
+    expect([thumb.width, thumb.height]).toEqual([240, 360]);
+  });
+
+  it("zeigt bei eigenen Bildern ohne Beschriftung keine leere Leiste", async () => {
+    await expectKindlePng(await renderCover({ ...cover, kind: "image", title: "" }, true));
+  });
+});
+
+describe("wrapText", () => {
+  it("bricht an Wörtern, behält Absätze und teilt überlange Wörter", () => {
+    expect(wrapText("eins zwei drei vier", 9)).toEqual(["eins zwei", "drei vier"]);
+    expect(wrapText("oben\n\nunten", 20)).toEqual(["oben", "", "unten"]);
+    expect(wrapText("Donaudampfschifffahrt", 8)).toEqual(["Donauda-", "mpfschi-", "fffahrt"]);
   });
 });
 
