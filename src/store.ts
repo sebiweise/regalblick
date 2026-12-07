@@ -7,6 +7,41 @@ import { ITEM_KINDS, type Cover, type ItemPatch, type NewItem } from "./items.js
 
 export { ITEM_KINDS, itemLabel, type Cover, type ItemKind, type ItemPatch, type NewItem } from "./items.js";
 
+export interface NewItem {
+  kind?: ItemKind;
+  title?: string;
+  author?: string;
+  file?: string;
+  text?: string;
+  bookId?: string;
+  progress?: number;
+  id?: string;
+}
+
+export interface ItemPatch {
+  title?: string;
+  author?: string;
+  text?: string;
+  bookId?: string;
+  /** null entfernt den Fortschritt */
+  progress?: number | null;
+}
+
+/** Lesbarer Name eines Inhalts für Listen, HA-Auswahl und Meldungen. */
+export function itemLabel(item: Cover, book?: Cover): string {
+  switch (item.kind) {
+    case "quote": {
+      const text = item.text ?? "";
+      const short = text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text;
+      return item.author ? `„${short}“ – ${item.author}` : `„${short}“`;
+    }
+    case "reading":
+      return `Gerade gelesen: ${book?.title ?? item.title}`;
+    default:
+      return item.author ? `${item.title} – ${item.author}` : item.title;
+  }
+}
+
 export interface Settings {
   /** Minuten bis zum nächsten Cover */
   intervalMinutes: number;
