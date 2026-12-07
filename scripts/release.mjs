@@ -37,7 +37,7 @@ function abschnitte(text) {
 }
 
 const inhalt = (abschnitt) => abschnitt.zeilen.join("\n").trim();
-const istLeer = (abschnitt) => !abschnitt || !/^\s*[-*] /m.test(inhalt(abschnitt));
+const istLeer = (abschnitt) => !abschnitt || !/^[ \t]*[-*] /m.test(inhalt(abschnitt));
 
 function versionErhoehen(version, art) {
   const [major, minor, patch] = version.split(".").map(Number);
