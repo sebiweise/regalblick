@@ -1,9 +1,11 @@
-import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { ArrowDown, ArrowUp, Pencil, Search, Trash2 } from "lucide-react";
 import { useDialogs } from "@/components/dialogs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { api, json, type AppState, type Cover, type Group } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +15,10 @@ interface Props {
   act: (fn: () => Promise<unknown>, msg?: string) => Promise<boolean>;
 }
 
-function CoverCard({ cover: c, index, state, group: g, act }: Props & { cover: Cover; index: number }) {
+/** Für die Suche: Kleinbuchstaben ohne Akzente, damit „schatzing“ auch „Schätzing“ findet. */
+const fold = (text: string) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+function CoverCard({ cover: c, index, state, group: g, act, filtered }: Props & { cover: Cover; index: number; filtered: boolean }) {
   const { ask, confirm } = useDialogs();
   const member = !g.coverIds || g.coverIds.includes(c.id);
   const isCurrent = c.id === g.currentId;
@@ -79,15 +84,22 @@ function CoverCard({ cover: c, index, state, group: g, act }: Props & { cover: C
         </label>
       )}
       <div className="flex gap-1">
-        <Button variant="ghost" size="icon-sm" disabled={index === 0} onClick={() => move("up")} title="Nach vorne" aria-label={`${label} nach vorne`}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          disabled={filtered || index === 0}
+          onClick={() => move("up")}
+          title={filtered ? "Sortieren geht nur ohne Filter" : "Nach vorne"}
+          aria-label={`${label} nach vorne`}
+        >
           <ArrowUp />
         </Button>
         <Button
           variant="ghost"
           size="icon-sm"
-          disabled={index === state.covers.length - 1}
+          disabled={filtered || index === state.covers.length - 1}
           onClick={() => move("down")}
-          title="Nach hinten"
+          title={filtered ? "Sortieren geht nur ohne Filter" : "Nach hinten"}
           aria-label={`${label} nach hinten`}
         >
           <ArrowDown />
@@ -105,17 +117,42 @@ function CoverCard({ cover: c, index, state, group: g, act }: Props & { cover: C
 
 export function CoverList(props: Props) {
   const { state } = props;
+  const [filter, setFilter] = useState("");
+  const needle = fold(filter.trim());
+  // Index in der ganzen Bibliothek, damit Sortieren und Grenzen stimmen
+  const shown = state.covers
+    .map((c, index) => ({ c, index }))
+    .filter(({ c }) => !needle || fold(`${c.title} ${c.author ?? ""}`).includes(needle));
+
   return (
     <Card>
-      <CardTitle>Cover ({state.covers.length})</CardTitle>
-      {state.covers.length ? (
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <CardTitle>Cover ({needle ? `${shown.length} von ${state.covers.length}` : state.covers.length})</CardTitle>
+        {state.covers.length > 0 && (
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              aria-label="Bibliothek nach Titel oder Autor:in filtern"
+              placeholder="Titel oder Autor:in filtern"
+              className="pl-9"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </div>
+        )}
+      </div>
+      {state.covers.length > 0 && shown.length === 0 && (
+        <p className="p-6 text-center text-muted-foreground">Kein Cover passt zu „{filter.trim()}“.</p>
+      )}
+      {shown.length > 0 ? (
         <ul id="list" data-poll-guard className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3.5">
-          {state.covers.map((c, i) => (
-            <CoverCard key={c.id} cover={c} index={i} {...props} />
+          {shown.map(({ c, index }) => (
+            <CoverCard key={c.id} cover={c} index={index} filtered={!!needle} {...props} />
           ))}
         </ul>
-      ) : (
-        <p className="p-6 text-center text-muted-foreground">Noch keine Cover. Lade oben eins hoch.</p>
+      ) : state.covers.length > 0 ? null : (
+        <p className="p-6 text-center text-muted-foreground">Noch keine Cover. Such oben nach einem Buch oder lade ein Bild hoch.</p>
       )}
     </Card>
   );

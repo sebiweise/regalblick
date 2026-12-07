@@ -11,8 +11,14 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Bücher nach Titel, Autor:in oder ISBN bei Open Library suchen: Treffer mit Cover-Vorschau, ein Klick fügt das Buch hinzu. Findet die Suche zu einer ISBN nichts, holt ein Knopf das Cover direkt über die ISBN.
+- Filter über der Cover-Liste: findet Cover nach Titel oder Autor:in, auch ohne Umlaute („schatzing“ findet „Schätzing“).
+
 ### Geändert
 
+- „Cover hinzufügen“ hat jetzt die Bereiche „Suchen“ und „Bild hochladen“; das eigene ISBN-Feld entfällt, die Suche nimmt ISBNs mit.
 - Web-Oberfläche neu gebaut (React mit shadcn/ui): Knöpfe, Auswahlmenüs und Felder haben überall dieselbe Höhe, Symbole statt Schriftzeichen auf den Knöpfen, eigene Auswahlmenüs und Dialoge in den Farben von Regalblick. Funktionen und Adressen bleiben gleich.
 
 ## [0.1.1] - 2026-12-07

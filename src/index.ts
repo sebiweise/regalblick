@@ -6,7 +6,15 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import { config } from "./config.js";
-import { addFromIsbn, addFromUpload, deleteCover, HttpError } from "./covers.js";
+import {
+  addFromIsbn,
+  addFromOpenLibrary,
+  addFromUpload,
+  deleteCover,
+  HttpError,
+  searchOpenLibrary,
+  searchThumbnail,
+} from "./covers.js";
 import { startMqtt, stopMqtt } from "./mqtt.js";
 import { CONTENT_TYPES, renderGroup, targetFor, thumbnail, type ImageFormat } from "./render.js";
 import { secondsUntilNextChange, startRotation } from "./rotation.js";
@@ -149,6 +157,21 @@ api.post("/covers/isbn", async (c) => {
   if (!body.isbn) throw new HttpError(400, "ISBN fehlt.");
   return c.json(await addFromIsbn(String(body.isbn), body), 201);
 });
+
+/** Bücher bei Open Library suchen (Titel, Autor:in oder ISBN); nur Treffer mit Cover. */
+api.get("/search", async (c) => c.json(await searchOpenLibrary(c.req.query("q") ?? "")));
+
+/** Vorschaubild eines Suchtreffers, über den Server geholt. */
+api.get("/search/cover/:coverId", async (c) => {
+  const data = await searchThumbnail(c.req.param("coverId"));
+  c.header("Cache-Control", "private, max-age=86400");
+  return c.body(new Uint8Array(data), 200, { "Content-Type": "image/jpeg" });
+});
+
+/** Suchtreffer als Cover übernehmen. Body: { coverId, title, author? } */
+api.post("/covers/openlibrary", async (c) =>
+  c.json(await addFromOpenLibrary(await readJson<{ coverId?: unknown; title?: string; author?: string }>(c)), 201),
+);
 
 api.patch("/covers/:id", async (c) => {
   const cover = await store.updateCover(c.req.param("id"), await readJson(c));
