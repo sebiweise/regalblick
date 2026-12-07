@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import mqtt, { type MqttClient } from "mqtt";
 import { config } from "./config.js";
 import { defaultTarget, imageKey, targetFor } from "./render.js";
@@ -413,7 +413,7 @@ export function startMqtt(): void {
   client = mqtt.connect(config.mqtt.url, {
     username: config.mqtt.username,
     password: config.mqtt.password,
-    clientId: `${deviceId}-${Math.random().toString(16).slice(2, 8)}`,
+    clientId: `${deviceId}-${randomBytes(3).toString("hex")}`,
     will: { topic: AVAILABILITY, payload: Buffer.from("offline"), retain: true, qos: 1 },
     reconnectPeriod: 5000,
   });

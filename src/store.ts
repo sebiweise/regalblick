@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { config } from "./config.js";
 
 export interface Cover {
@@ -111,8 +111,9 @@ function slugify(name: string): string {
     .replace(/ß/g, "ss")
     .normalize("NFKD")
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 24);
+    .slice(0, 24)
+    // Läufe sind schon zu einem Bindestrich zusammengefasst; nur Anfang und Ende kappen
+    .replace(/^-|-$/g, "");
   return slug || "gruppe";
 }
 
@@ -304,7 +305,7 @@ class Store extends EventEmitter {
     const idx = Math.max(0, list.findIndex((c) => c.id === group.currentId));
     let nextIdx: number;
     if (group.settings.shuffle && delta === 1 && list.length > 1) {
-      do nextIdx = Math.floor(Math.random() * list.length);
+      do nextIdx = randomInt(list.length);
       while (nextIdx === idx);
     } else {
       nextIdx = (idx + delta + list.length) % list.length;

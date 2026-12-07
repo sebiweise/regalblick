@@ -10,7 +10,6 @@ IMG="/tmp/regalblick.png"
 TMP="/tmp/regalblick.new.png"
 LOG="$EXT_DIR/regalblick.log"
 draws=0
-last_sum=""
 
 log() {
   echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG"
@@ -64,12 +63,11 @@ fetch_and_draw() {
     log "Abruf fehlgeschlagen ($SERVER_URL)"
     return 1
   fi
-  sum="$(md5sum "$TMP" | cut -d' ' -f1)"
-  if [ "$sum" = "$last_sum" ]; then
+  # Byteweise vergleichen statt hashen; fehlt cmp, wird eben neu gezeichnet
+  if [ "$draws" -gt 0 ] && cmp -s "$TMP" "$IMG" 2>/dev/null; then
     return 0 # unverändert, nicht neu zeichnen
   fi
   mv "$TMP" "$IMG"
-  last_sum="$sum"
   draws=$((draws + 1))
   if [ "$draws" -eq 1 ] || [ $((draws % FULL_REFRESH_EVERY)) -eq 0 ]; then
     eips -c
