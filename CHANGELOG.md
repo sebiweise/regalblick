@@ -24,6 +24,8 @@ Regeln für diese Datei:
 ### Geändert
 
 - Ein Display entfernen fragt nicht mehr nach: Meldet es sich wieder, erscheint es von selbst in „Standard“.
+- Die Vorschau der Gruppe steckt in einem Rahmen wie ein E-Reader im Regal; Abschnittstitel stehen in normaler Schreibweise, der Untertitel im Kopf entfällt.
+- Auf Touch-Geräten heißt die Upload-Fläche „Bild auswählen“ statt „Bild hierher ziehen“.
 - Titel und Autor:in eines Covers ändern sich in einem Dialog mit beiden Feldern, statt in zwei Browser-Abfragen nacheinander; Gruppen und Displays werden im selben Dialog benannt.
 
 ## [0.1.0] - 2026-12-07
