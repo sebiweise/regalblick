@@ -11,6 +11,8 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+## [0.2.0] - 2026-12-07
+
 ### Neu
 
 - Home-Assistant-App: Das Repository lässt sich in Home Assistant als App-Repository eintragen. Die App zeigt die Oberfläche in der Seitenleiste (Ingress, ohne eigenes Passwort), verbindet sich von selbst mit dem MQTT-Broker von Home Assistant und erkennt die Adresse für Displays. Optionen für Passwort, eigenen Broker und Displaygröße.
