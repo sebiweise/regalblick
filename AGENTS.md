@@ -30,5 +30,6 @@ Ein alter, gejailbreakter Kindle zeigt im Bücherregal rotierende Buchcover. Die
 
 - `pnpm dev` startet den Server mit Neuladen, Daten unter `./data`.
 - Vor jedem Pull Request: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
+- `pnpm test:coverage` schreibt die Testabdeckung nach `coverage/` (lcov). Die CI lädt sie mit der SonarCloud-Analyse hoch (`sonar-project.properties`).
 - Änderungen, die Nutzer merken, unter „Unveröffentlicht“ in `CHANGELOG.md` eintragen.
 - Pull Requests gegen `master`, Merge per Squash.

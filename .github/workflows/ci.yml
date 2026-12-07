@@ -20,8 +20,15 @@ jobs:
     name: Lint, Typen, Tests, Build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # Fehlt bei Pull Requests von Dependabot und aus Forks; dann entfällt nur
+      # der SonarCloud-Schritt.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # SonarCloud braucht die Historie für neuen Code und Blame.
+          fetch-depth: 0
 
       # Version kommt aus dem Feld packageManager in package.json.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -39,11 +46,24 @@ jobs:
       - name: Typen
         run: pnpm typecheck
 
-      - name: Unit-Tests
-        run: pnpm test
+      - name: Unit-Tests mit Abdeckung
+        run: pnpm test:coverage
 
       - name: Build
         run: pnpm build
+
+      - name: Version für SonarCloud
+        if: env.SONAR_TOKEN != ''
+        id: version
+        run: echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+
+      # Analyse samt Testabdeckung (coverage/lcov.info), Einstellungen in
+      # sonar-project.properties.
+      - name: SonarCloud
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          args: -Dsonar.projectVersion=${{ steps.version.outputs.version }}
 
   kindle:
     name: Kindle-Skripte prüfen
