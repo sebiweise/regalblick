@@ -13,6 +13,7 @@ Regeln für diese Datei:
 
 ### Neu
 
+- Home-Assistant-App: Das Repository lässt sich in Home Assistant als App-Repository eintragen. Die App zeigt die Oberfläche in der Seitenleiste (Ingress, ohne eigenes Passwort), verbindet sich von selbst mit dem MQTT-Broker von Home Assistant und erkennt die Adresse für Displays. Optionen für Passwort, eigenen Broker und Displaygröße.
 - Neue Inhaltsarten neben Buchcovern: eigene Bilder, Zitate und kurze Texte (als Schrift gerendert, die Größe passt sich der Länge an) und „Gerade gelesen“ (Cover mit Titel, Autor:in und optionalem Fortschrittsbalken). Anlegen unter „Inhalt hinzufügen“ (Hochladen als Buchcover oder eigenes Bild, Zitat, Gerade gelesen), bearbeiten je Art in der Bibliothek, zum Beispiel den Fortschritt. In Home Assistant erscheinen sie in der Auswahl des aktuellen Covers.
 - Seiten für die Suche bei Open Library und für die Cover-Liste (24 je Seite). Die API liefert die Bibliothek mit `GET /api/covers?page=…&pageSize=…&q=…` ebenfalls seitenweise.
 - Formulare prüfen Eingaben schon beim Tippen und zeigen die Meldung direkt am Feld, etwa „Mindestens 1 Minute.“ beim Intervall oder „Bitte einen Namen eingeben.“ beim Umbenennen. Server und Oberfläche nutzen dieselben Regeln.

@@ -26,6 +26,8 @@ export const env = createEnv({
     PUBLIC_URL: z.url({ protocol: /^https?$/, error: "muss eine http(s)-Adresse sein" }).optional(),
     /** Optionales Passwort für Web-UI und API (Basic Auth, Benutzer beliebig). Bild-Endpunkte für Displays bleiben offen. */
     ADMIN_PASSWORD: z.string().optional(),
+    /** IP eines Proxys, der selbst anmeldet (Ingress von Home Assistant); Anfragen von dort brauchen kein Passwort. */
+    INGRESS_PROXY_IP: z.ipv4({ error: "muss eine IPv4-Adresse sein" }).optional(),
 
     // Kindle Paperwhite 11. Gen (6,8"): 1236 × 1648
     DISPLAY_WIDTH: size.default(1236),
@@ -59,6 +61,7 @@ export const config = {
   dataDir: path.resolve(env.DATA_DIR),
   publicUrl: (env.PUBLIC_URL ?? "").replace(/\/$/, ""),
   adminPassword: env.ADMIN_PASSWORD ?? "",
+  ingressProxyIp: env.INGRESS_PROXY_IP,
 
   display: {
     width: env.DISPLAY_WIDTH,

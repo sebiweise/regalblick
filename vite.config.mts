@@ -14,6 +14,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // @shared: Schemas aus src/, die Server und Oberfläche gemeinsam nutzen (nur zod, nichts aus Node)
   resolve: { alias: { "@shared": path.join(root, "src"), "@": path.join(root, "web/src") } },
+  // Relative Pfade, damit die Oberfläche auch unter einem Präfix läuft (Ingress von Home Assistant)
+  base: "./",
   build: { outDir: path.join(root, "dist/public"), emptyOutDir: true },
   server: {
     proxy: Object.fromEntries(["/api", "/group", "/display", "/kindle", "/kindle.png"].map((p) => [p, backend])),

@@ -13,6 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const changelogPfad = path.join(root, "CHANGELOG.md");
 const packagePfad = path.join(root, "package.json");
 const kindlePfad = path.join(root, "kindle/extensions/regalblick/config.xml");
+const appPfad = path.join(root, "homeassistant/regalblick");
 const UNVEROEFFENTLICHT = "## [Unveröffentlicht]";
 
 function fehler(text) {
@@ -66,6 +67,11 @@ if (befehl === "vorbereiten") {
   // Version der KUAL-Erweiterung mitziehen
   const kindle = readFileSync(kindlePfad, "utf8");
   writeFileSync(kindlePfad, kindle.replace(/<version>[^<]*<\/version>/, `<version>${neu}</version>`));
+  // Home-Assistant-App: Version und Tag des Images, auf dem sie aufbaut
+  const appConfig = path.join(appPfad, "config.yaml");
+  writeFileSync(appConfig, readFileSync(appConfig, "utf8").replace(/^version: .*$/m, `version: "${neu}"`));
+  const appDocker = path.join(appPfad, "Dockerfile");
+  writeFileSync(appDocker, readFileSync(appDocker, "utf8").replace(/^(FROM \S+:)\S+$/m, `$1${neu}`));
   console.log(neu);
 } else if (befehl === "notizen") {
   const gesucht = argumente[0] ?? version;

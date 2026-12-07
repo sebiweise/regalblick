@@ -10,12 +10,14 @@ Ein alter, gejailbreakter Kindle zeigt im Bücherregal rotierende Buchcover. Die
 - `src/render.ts`: Bild je Display mit sharp: Größe und Drehung aus `targetFor()`, Formate PNG (8 Bit grau) und BMP (1 Bit)
 - `src/covers.ts`: Upload und Open-Library-Abruf, speichert normalisierte JPEGs unter `DATA_DIR/covers`
 - `src/mqtt.ts`: Discovery-Konfiguration, Status-Topic, Befehle aus HA
+- `src/main.ts`: Einstieg des Docker-Images; lädt erst `src/addon.ts` (Optionen und MQTT-Zugang vom Supervisor, wenn als Home-Assistant-App gestartet), dann `src/index.ts`
 - `src/config.ts`: alle Umgebungsvariablen, mit `createEnv` (t3-env) und zod beim Start geprüft. Neue Variablen dort ins Schema, in `.env.example` und in die README; nie `process.env` direkt lesen
 - `src/items.ts`: Arten von Inhalten (`ItemKind`), `itemLabel()` und `KIND_LABELS`, gemeinsam für Server und Oberfläche (`@shared/items`)
 - `src/paging.ts`: Blättern (`paginate()`) und Filtern (`matchesQuery()`) für API und Oberfläche (`@shared/paging`); lange Listen nutzen das und `ui/pagination.tsx`
 - `src/schemas.ts`: zod-Schemas für alle API-Eingaben; die Web-Oberfläche importiert sie als `@shared/schemas` für ihre Formulare
 - `web/`: Web-Oberfläche mit React, Tailwind und shadcn/ui (`web/src/components/ui`); Vite baut sie nach `dist/public` (`vite.config.mts`), der Server liefert sie unter `/` und `/assets/` aus
 - `public/display.html`: Vollbild-Anzeige für Tablets und Browser unter `/display/:id`
+- `homeassistant/regalblick/`: Home-Assistant-App (`config.yaml`, Dockerfile auf Basis des veröffentlichten Images, Übersetzungen der Optionen); `repository.yaml` im Wurzelordner macht das Repo zum App-Repository
 - `kindle/extensions/regalblick/`: KUAL-Erweiterung (Shell-Skripte für den Kindle)
 
 ## Regeln
@@ -27,7 +29,7 @@ Ein alter, gejailbreakter Kindle zeigt im Bücherregal rotierende Buchcover. Die
 - **Neue Einstellungen** einer Gruppe gehören in `Settings` (`store.ts`, `updateGroup()`), die API (`PATCH /api/groups/:id` und `groupPatchBody` in `schemas.ts`), die Web-Oberfläche, MQTT (Entität und Befehl in `groupEntities()`/`groupCommand()` in `mqtt.ts`) und die README. Für Displays entsprechend `Display`, `updateDisplay()`, `PATCH /api/displays/:id` und `displayEntities()`/`displayCommand()`.
 - **MQTT-Entitäten** brauchen eine stabile `unique_id` und `default_entity_id` (`<komponente>.regalblick_<name>`, bei weiteren Gruppen und Displays `regalblick_<id>_<name>`), damit Automationen der Nutzer nicht brechen. Bestehende IDs nicht umbenennen; die Standardgruppe behält Topics und IDs ohne Gruppen-Präfix.
 - **Gespeicherte Daten:** Felder in `state.json` nur ergänzen und beim Laden mit Standardwerten auffüllen (`store.load()`), nichts stillschweigend verwerfen. Umbauten unter `### Daten` in `CHANGELOG.md`.
-- Die Web-Oberfläche lädt nichts aus dem Netz (keine CDN-Skripte, keine Web-Fonts); sie läuft im Heimnetz, oft ohne Internet. Alles kommt ins Bundle, Schrift ist die Systemschrift.
+- Die Web-Oberfläche lädt nichts aus dem Netz (keine CDN-Skripte, keine Web-Fonts); sie läuft im Heimnetz, oft ohne Internet. Alles kommt ins Bundle, Schrift ist die Systemschrift. Adressen in der Oberfläche sind relativ (`api/…`, nicht `/api/…`), weil sie unter Ingress von Home Assistant hinter einem Pfad-Präfix läuft.
 - **Web-Oberfläche:** Bedienelemente aus `web/src/components/ui` (shadcn/ui), nicht selbst gebaut. Formulare mit react-hook-form, `zodResolver` und den Schemas aus `@shared/schemas`, Meldungen über `Field`/`FieldError` am Feld. `src/schemas.ts` importiert nur `zod`, weil es auch im Browser läuft. Knöpfe, Felder und Auswahlmenüs haben dieselbe Höhe (`h-9`, bei Touch `pointer-coarse:h-11`), damit Zeilen bündig sind. Symbol-Knöpfe brauchen ein `aria-label` mit Bezug zum Objekt. Farben nur über die Tokens in `web/src/index.css`.
 - Texte für Nutzer auf Deutsch, Code-Bezeichner auf Englisch wie im Bestand.
 

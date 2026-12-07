@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
+import { getConnInfo } from "@hono/node-server/conninfo";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import type { z } from "zod";
@@ -125,8 +126,15 @@ app.get("/healthz", (c) => c.text("ok"));
 
 // ---- Auth für UI und API ---------------------------------------------------------------
 
+/** Kommt die Anfrage über Ingress von Home Assistant? Dann hat HA schon angemeldet. */
+function viaIngress(c: Context): boolean {
+  if (!config.ingressProxyIp) return false;
+  const address = getConnInfo(c).remote.address?.replace(/^::ffff:/, "");
+  return address === config.ingressProxyIp;
+}
+
 function checkAuth(c: Context): boolean {
-  if (!config.adminPassword) return true;
+  if (!config.adminPassword || viaIngress(c)) return true;
   const header = c.req.header("Authorization") ?? "";
   if (!header.startsWith("Basic ")) return false;
   const decoded = Buffer.from(header.slice(6), "base64").toString();
@@ -170,7 +178,8 @@ async function readJson<T = Record<string, unknown>>(c: Context): Promise<T> {
   throw new HttpError(400, "Ungültiger JSON-Body.");
 }
 
-api.get("/state", (c) => c.json(store.snapshot()));
+/** Zustand plus Angaben zum Server; publicUrl nennt der Oberfläche die Adresse für Displays (unter Ingress unbekannt). */
+api.get("/state", (c) => c.json({ ...store.snapshot(), server: { publicUrl: config.publicUrl || undefined } }));
 
 /** Bibliothek seitenweise, optional gefiltert nach Titel oder Autor:in: { items, page, pageSize, pages, total } */
 api.get("/covers", (c) => {

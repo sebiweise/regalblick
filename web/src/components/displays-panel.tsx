@@ -82,7 +82,7 @@ function DisplayItem({ d, state, act }: Props & { d: Display }) {
           </SelectContent>
         </Select>
         <Button variant="outline" asChild>
-          <a href={`/display/${d.id}/image.png?preview=1`} target="_blank" rel="noreferrer" aria-label={`Bild von ${d.name} ansehen`}>
+          <a href={`display/${d.id}/image.png?preview=1`} target="_blank" rel="noreferrer" aria-label={`Bild von ${d.name} ansehen`}>
             <ExternalLink /> Bild
           </a>
         </Button>
@@ -92,7 +92,8 @@ function DisplayItem({ d, state, act }: Props & { d: Display }) {
 }
 
 export function DisplaysPanel({ state, act }: Props) {
-  const base = location.origin;
+  // Unter Ingress von Home Assistant wäre location.origin die Adresse von HA, nicht die der Displays
+  const base = state.server?.publicUrl ?? location.origin;
   return (
     <Card>
       <CardTitle>Displays</CardTitle>
