@@ -11,6 +11,8 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+## [0.3.0] - 2026-12-07
+
 ### Geändert
 
 - Home-Assistant-App: Backups halten die App kurz an, damit die Datenbank vollständig gesichert wird. Displays zeigen in der Zeit weiter ihr letztes Bild.

@@ -1,6 +1,6 @@
 {
   "name": "regalblick",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Rotierende Buchcover auf einem alten Kindle, mit Web-Oberfläche und Steuerung über Home Assistant (MQTT)",
   "license": "MIT",
   "private": true,

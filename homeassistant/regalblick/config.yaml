@@ -1,6 +1,6 @@
 # Home-Assistant-App (früher Add-on). Version und Image-Tag im Dockerfile setzt scripts/release.mjs.
 name: Regalblick
-version: "0.2.1"
+version: "0.3.0"
 slug: regalblick
 description: Rotierende Buchcover, Zitate und Bilder für Kindle und E-Paper-Displays
 url: https://github.com/sebiweise/regalblick
