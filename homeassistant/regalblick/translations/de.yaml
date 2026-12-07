@@ -1,0 +1,23 @@
+configuration:
+  admin_password:
+    name: Passwort
+    description: Schützt die Web-Oberfläche, wenn sie direkt über Port 8080 geöffnet wird. Über die Seitenleiste von Home Assistant ist keins nötig.
+  public_url:
+    name: Adresse für Displays
+    description: Zum Beispiel http://192.168.1.20:8080. Leer lassen, dann nimmt die App die IP des Hosts.
+  mqtt_url:
+    name: MQTT-Broker
+    description: Nur für einen eigenen Broker, z. B. mqtt://192.168.1.20:1883. Leer lassen, dann nimmt die App den Broker von Home Assistant.
+  mqtt_username:
+    name: MQTT-Benutzer
+  mqtt_password:
+    name: MQTT-Passwort
+  display_width:
+    name: Displaybreite
+    description: Standard für Displays, die ihre Größe nicht melden (Pixel).
+  display_height:
+    name: Displayhöhe
+  display_rotate:
+    name: Drehung
+network:
+  8080/tcp: Bilder für Displays (Kindle, Browser, ESP32)

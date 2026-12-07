@@ -130,7 +130,7 @@ export function SearchCover({ act }: Props) {
                 return (
                   <li key={r.coverId} className="grid content-start gap-2 rounded-lg border bg-background p-2">
                     <img
-                      src={`/api/search/cover/${r.coverId}`}
+                      src={`api/search/cover/${r.coverId}`}
                       alt=""
                       loading="lazy"
                       className="block aspect-[2/3] w-full rounded-md bg-white object-contain"

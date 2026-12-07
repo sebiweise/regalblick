@@ -87,7 +87,7 @@ function CoverCard({ cover: c, index, state, group: g, act, filtered }: Props & 
 
   const img = (
     <img
-      src={`/api/covers/${c.id}/thumb`}
+      src={`api/covers/${c.id}/thumb`}
       loading="lazy"
       alt=""
       className={cn("block aspect-[2/3] w-full rounded-md bg-white object-contain", !member && "opacity-35")}

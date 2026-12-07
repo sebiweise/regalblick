@@ -13,6 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const changelogPfad = path.join(root, "CHANGELOG.md");
 const packagePfad = path.join(root, "package.json");
 const kindlePfad = path.join(root, "kindle/extensions/regalblick/config.xml");
+const appPfad = path.join(root, "homeassistant/regalblick");
 const UNVEROEFFENTLICHT = "## [Unveröffentlicht]";
 
 function fehler(text) {
@@ -66,6 +67,15 @@ if (befehl === "vorbereiten") {
   // Version der KUAL-Erweiterung mitziehen
   const kindle = readFileSync(kindlePfad, "utf8");
   writeFileSync(kindlePfad, kindle.replace(/<version>[^<]*<\/version>/, `<version>${neu}</version>`));
+  // Home-Assistant-App: Version und Tag des Images, auf dem sie aufbaut
+  const appConfig = path.join(appPfad, "config.yaml");
+  writeFileSync(appConfig, readFileSync(appConfig, "utf8").replace(/^version: .*$/m, `version: "${neu}"`));
+  const appDocker = path.join(appPfad, "Dockerfile");
+  const zeilen = readFileSync(appDocker, "utf8").split("\n");
+  const from = zeilen.findIndex((z) => z.startsWith("FROM "));
+  if (from < 0) fehler(`${appDocker}: FROM fehlt.`);
+  zeilen[from] = `${zeilen[from].slice(0, zeilen[from].lastIndexOf(":") + 1)}${neu}`;
+  writeFileSync(appDocker, zeilen.join("\n"));
   console.log(neu);
 } else if (befehl === "notizen") {
   const gesucht = argumente[0] ?? version;

@@ -63,6 +63,38 @@ jobs:
             exit 1
           fi
 
+  ha-app:
+    name: Home-Assistant-App prüfen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Prüft config.yaml und Übersetzungen gegen das Schema des Supervisors
+      - uses: frenck/action-addon-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
+        with:
+          path: homeassistant/regalblick
+
+      # Wie in Home Assistant: /data gehört root und enthält options.json. Die App muss
+      # die Rechte abgeben, als node schreiben können und die Optionen übernehmen.
+      - name: App-Container starten
+        run: |
+          docker build -q -t regalblick:test .
+          sed 's|^FROM .*|FROM regalblick:test|' homeassistant/regalblick/Dockerfile > "$RUNNER_TEMP/app.Dockerfile"
+          docker build -q -t regalblick-app:test -f "$RUNNER_TEMP/app.Dockerfile" homeassistant/regalblick
+          data="$RUNNER_TEMP/app-data"
+          sudo mkdir -p "$data"
+          echo '{"admin_password":"pw"}' | sudo tee "$data/options.json" > /dev/null
+          docker run -d --name app -p 8080:8080 -e SUPERVISOR_TOKEN=test -v "$data:/data" regalblick-app:test
+          for _ in $(seq 1 30); do curl -sf localhost:8080/healthz > /dev/null && break; sleep 1; done
+          docker logs app
+          user=$(docker exec app ps -o user,args | awk '/dist\/main.js/ && !/awk/ {print $1; exit}')
+          echo "Server läuft als: $user"
+          test "$user" = node
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/state)" = 401
+          curl -sf -u x:pw -H "Content-Type: application/json" -d '{"name":"Test"}' localhost:8080/api/groups > /dev/null
+          docker exec app sh -c 'stat -c "%U %n" /data/state.json && grep -q "\"Test\"" /data/state.json'
+
   docker:
     name: Docker-Image bauen
     runs-on: ubuntu-latest

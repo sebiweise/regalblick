@@ -40,12 +40,14 @@ export interface AppState {
   covers: Cover[];
   groups: Group[];
   displays: Display[];
+  /** Angaben zum Server; publicUrl ist die Adresse für Displays, falls bekannt */
+  server?: { publicUrl?: string };
 }
 
 export const DEFAULT_GROUP_ID = "standard";
 
 export async function api<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, options);
+  const res = await fetch(`api${path}`, options);
   if (!res.ok) {
     let msg = `Fehler ${res.status}`;
     try {

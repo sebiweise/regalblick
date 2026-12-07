@@ -37,6 +37,15 @@ Die Displays holen nur ein fertiges Bild in ihrer Größe ab. Die ganze Logik li
 
 ## Server starten
 
+### Als Home-Assistant-App
+
+Wer Home Assistant OS oder Supervised nutzt, kann Regalblick als App (früher Add-on) installieren:
+
+1. Einstellungen › Apps › App Store › ⋮ › Repositories, `https://github.com/sebiweise/regalblick` eintragen.
+2. „Regalblick“ installieren und starten, „In Seitenleiste anzeigen“ einschalten.
+
+Die Oberfläche öffnet sich dann in der Seitenleiste von Home Assistant (Ingress, ohne eigenes Passwort). Mit dem MQTT-Broker von Home Assistant (Mosquitto-App) verbindet sich Regalblick von selbst, und die Adresse für Displays ergibt sich aus der IP des Hosts und Port 8080. Optionen und Details: [homeassistant/regalblick/DOCS.md](homeassistant/regalblick/DOCS.md).
+
 ### Docker Compose
 
 ```bash
@@ -70,6 +79,7 @@ Alle Variablen mit Erklärung stehen in [`.env.example`](.env.example). Der Serv
 | `DATA_DIR` | `./data` | Ablage für Cover und `state.json` |
 | `PUBLIC_URL` | – | Adresse, unter der HA den Server erreicht. Nötig für die Bildvorschau in HA. |
 | `ADMIN_PASSWORD` | – | Basic-Auth-Passwort für Web-UI und API (Benutzername beliebig). Die Bild-Endpunkte (`/display/…`, `/kindle.png`, `/group/…/preview.png`) bleiben offen. |
+| `INGRESS_PROXY_IP` | – | IP eines Proxys, der selbst anmeldet. Anfragen von dort brauchen kein `ADMIN_PASSWORD`. Setzt die Home-Assistant-App; sonst leer lassen. |
 | `MQTT_URL` | – | z. B. `mqtt://192.168.1.20:1883`. Leer = keine HA-Anbindung. |
 | `MQTT_USERNAME` / `MQTT_PASSWORD` | – | Zugangsdaten für den Broker |
 | `MQTT_DISCOVERY_PREFIX` | `homeassistant` | Discovery-Präfix von HA |

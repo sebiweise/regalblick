@@ -84,7 +84,7 @@ export function GroupPanel({ state, group, onSelect, act }: Props) {
       {/* Die Vorschau sieht aus wie das Gerät im Regal: dunkler Rahmen, unten etwas breiter. */}
       <div className="rounded-[18px] bg-[#26241f] p-3.5 pb-7 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)] dark:bg-[#0d0c0b] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1)]">
         <img
-          src={`/group/${encodeURIComponent(group.id)}/preview.png?t=${encodeURIComponent(version)}`}
+          src={`group/${encodeURIComponent(group.id)}/preview.png?t=${encodeURIComponent(version)}`}
           alt="Aktuelles Bild der Gruppe"
           className="block aspect-[1236/1648] w-full rounded-[3px] bg-[#f2f0ea] object-contain"
         />
