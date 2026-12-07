@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* Kein Schalter in der App: hell oder dunkel folgt dem System. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/*
+ * Farben der bisherigen Oberfläche als shadcn-Tokens. Kontrast (WCAG) gegen die Karte:
+ * hell  muted-foreground 5,7:1, primary-foreground auf primary 7,5:1, destructive 6,6:1, input 3,5:1
+ * dunkel muted-foreground 6,1:1, primary-foreground auf primary 6,6:1, destructive 6,1:1, input 3,6:1
+ */
+:root {
+  --radius: 0.625rem;
+  --background: #f6f3ee;
+  --foreground: #1d1b18;
+  --card: #ffffff;
+  --card-foreground: #1d1b18;
+  --popover: #ffffff;
+  --popover-foreground: #1d1b18;
+  --primary: #2f5d50;
+  --primary-foreground: #ffffff;
+  --secondary: #efebe4;
+  --secondary-foreground: #1d1b18;
+  --muted: #efebe4;
+  --muted-foreground: #6b665e;
+  --accent: #efebe4;
+  --accent-foreground: #1d1b18;
+  --destructive: #a33a2b;
+  --border: #e4dfd6;
+  /* Rahmen von Eingabefeldern: mindestens 3:1, damit man sie als Feld erkennt */
+  --input: #8f887d;
+  --ring: #2f5d50;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #171614;
+    --foreground: #ece8e1;
+    --card: #211f1c;
+    --card-foreground: #ece8e1;
+    --popover: #211f1c;
+    --popover-foreground: #ece8e1;
+    --primary: #6fae99;
+    --primary-foreground: #10201b;
+    --secondary: #2c2a26;
+    --secondary-foreground: #ece8e1;
+    --muted: #2c2a26;
+    --muted-foreground: #a39d93;
+    --accent: #2c2a26;
+    --accent-foreground: #ece8e1;
+    --destructive: #e8806f;
+    --border: #34312c;
+    --input: #7a746a;
+    --ring: #6fae99;
+  }
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  /* Systemschrift: nichts aus dem Netz laden */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Iowan Old Style", Georgia, serif;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+}

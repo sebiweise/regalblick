@@ -1,0 +1,122 @@
+import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
+import { useDialogs } from "@/components/dialogs";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { api, json, type AppState, type Cover, type Group } from "@/lib/api";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  state: AppState;
+  group: Group;
+  act: (fn: () => Promise<unknown>, msg?: string) => Promise<boolean>;
+}
+
+function CoverCard({ cover: c, index, state, group: g, act }: Props & { cover: Cover; index: number }) {
+  const { ask, confirm } = useDialogs();
+  const member = !g.coverIds || g.coverIds.includes(c.id);
+  const isCurrent = c.id === g.currentId;
+  const label = `„${c.title}“`;
+
+  const move = (direction: "up" | "down") => act(() => api(`/covers/${c.id}/move`, json("POST", { direction })));
+
+  async function edit() {
+    const v = await ask("Cover bearbeiten", [
+      { name: "title", label: "Titel", value: c.title, required: true },
+      { name: "author", label: "Autor:in", value: c.author ?? "" },
+    ]);
+    if (v) act(() => api(`/covers/${c.id}`, json("PATCH", v)), "Gespeichert.");
+  }
+
+  async function remove() {
+    if (await confirm(`${label} löschen?`, "Es verschwindet aus allen Gruppen.", "Löschen")) {
+      act(() => api(`/covers/${c.id}`, { method: "DELETE" }), "Gelöscht.");
+    }
+  }
+
+  function toggleMember(checked: boolean) {
+    const ids = new Set(g.coverIds);
+    if (checked) ids.add(c.id);
+    else ids.delete(c.id);
+    act(() => api(`/groups/${g.id}`, json("PATCH", { coverIds: [...ids] })));
+  }
+
+  const img = (
+    <img
+      src={`/api/covers/${c.id}/thumb`}
+      loading="lazy"
+      alt=""
+      className={cn("block aspect-[2/3] w-full rounded-md bg-white object-contain", !member && "opacity-35")}
+    />
+  );
+
+  return (
+    <li className={cn("relative grid content-start gap-2 rounded-lg border bg-background p-2", isCurrent && "outline-2 outline-offset-1 outline-primary")}>
+      {isCurrent && <Badge className="absolute top-3 left-3 z-10">Aktuell</Badge>}
+      {member ? (
+        // Ein Knopf statt eines klickbaren Bildes, damit es auch per Tastatur und Screenreader geht.
+        <button
+          type="button"
+          className="cursor-pointer rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          title="Jetzt in dieser Gruppe anzeigen"
+          aria-label={`${label} jetzt anzeigen`}
+          onClick={() => act(() => api(`/covers/${c.id}/show`, json("POST", { groupId: g.id })), "Wird beim nächsten Abruf angezeigt.")}
+        >
+          {img}
+        </button>
+      ) : (
+        <div title="Gehört nicht zu dieser Gruppe">{img}</div>
+      )}
+      <div className="min-w-0 px-0.5">
+        <div className="text-sm leading-snug font-semibold break-words">{c.title}</div>
+        {c.author && <div className="text-sm text-muted-foreground">{c.author}</div>}
+      </div>
+      {g.coverIds && (
+        <label className="flex cursor-pointer items-center gap-2 px-0.5 text-sm">
+          <Checkbox checked={member} onCheckedChange={(v) => toggleMember(v === true)} aria-label={`${label} in dieser Gruppe`} />
+          In dieser Gruppe
+        </label>
+      )}
+      <div className="flex gap-1">
+        <Button variant="ghost" size="icon-sm" disabled={index === 0} onClick={() => move("up")} title="Nach vorne" aria-label={`${label} nach vorne`}>
+          <ArrowUp />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          disabled={index === state.covers.length - 1}
+          onClick={() => move("down")}
+          title="Nach hinten"
+          aria-label={`${label} nach hinten`}
+        >
+          <ArrowDown />
+        </Button>
+        <Button variant="ghost" size="icon-sm" onClick={edit} title="Titel/Autor:in ändern" aria-label={`${label} bearbeiten`}>
+          <Pencil />
+        </Button>
+        <Button variant="ghost" size="icon-sm" className="ml-auto text-destructive" onClick={remove} title="Löschen" aria-label={`${label} löschen`}>
+          <Trash2 />
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+export function CoverList(props: Props) {
+  const { state } = props;
+  return (
+    <Card>
+      <CardTitle>Cover ({state.covers.length})</CardTitle>
+      {state.covers.length ? (
+        <ul id="list" data-poll-guard className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3.5">
+          {state.covers.map((c, i) => (
+            <CoverCard key={c.id} cover={c} index={i} {...props} />
+          ))}
+        </ul>
+      ) : (
+        <p className="p-6 text-center text-muted-foreground">Noch keine Cover. Lade oben eins hoch.</p>
+      )}
+    </Card>
+  );
+}

@@ -13,10 +13,11 @@ Danke, dass du Regalblick verbessern willst. Die wichtigsten Regeln stehen in [A
 ```bash
 npm install -g pnpm@12   # Corepack fehlt ab Node.js 25
 pnpm install
-pnpm dev
+pnpm dev       # Server mit Neuladen auf :8080, Daten in ./data
+pnpm dev:web   # Web-Oberfläche mit Neuladen auf :5173 (zweites Terminal)
 ```
 
-Die Oberfläche läuft dann unter <http://localhost:8080>, die Daten liegen in `./data`. Für die MQTT-Anbindung `MQTT_URL` setzen, z. B. auf einen lokalen Mosquitto.
+Die Oberfläche läuft dann unter <http://localhost:5173>. Unter <http://localhost:8080> liefert der Server die zuletzt mit `pnpm build` gebaute Oberfläche aus. Für die MQTT-Anbindung `MQTT_URL` setzen, z. B. auf einen lokalen Mosquitto.
 
 Vor jedem Pull Request:
 

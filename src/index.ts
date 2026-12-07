@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import { config } from "./config.js";
 import { addFromIsbn, addFromUpload, deleteCover, HttpError } from "./covers.js";
@@ -11,7 +12,10 @@ import { CONTENT_TYPES, renderGroup, targetFor, thumbnail, type ImageFormat } fr
 import { secondsUntilNextChange, startRotation } from "./rotation.js";
 import { clampSize, DEFAULT_DISPLAY_ID, DEFAULT_GROUP_ID, parseRotation, store } from "./store.js";
 
-const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const publicDir = path.resolve(here, "../public");
+/** Von Vite gebaute Web-Oberfläche (web/); gleicher Pfad aus src/ (pnpm dev) und dist/ (Build). */
+const webDir = path.resolve(here, "../dist/public");
 
 const app = new Hono();
 
@@ -240,7 +244,19 @@ app.route("/api", api);
 
 // ---- Web-UI ----------------------------------------------------------------------------
 
-app.get("/", async (c) => c.html(await fs.readFile(path.join(publicDir, "index.html"), "utf8")));
+// Dateinamen unter /assets enthalten einen Hash, dürfen also lange im Cache bleiben.
+app.use(
+  "/assets/*",
+  serveStatic({ root: path.relative(process.cwd(), webDir), onFound: (_path, c) => c.header("Cache-Control", "public, max-age=31536000, immutable") }),
+);
+
+app.get("/", async (c) => {
+  try {
+    return c.html(await fs.readFile(path.join(webDir, "index.html"), "utf8"));
+  } catch {
+    return c.text("Die Web-Oberfläche ist nicht gebaut: pnpm build (oder pnpm dev:web für die Entwicklung).", 503);
+  }
+});
 
 // ---- Start -----------------------------------------------------------------------------
 
