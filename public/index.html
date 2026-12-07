@@ -74,6 +74,11 @@
   .display:first-of-type { border-top: 0; padding-top: 0; }
   .display .name { font-weight: 600; }
   details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); padding: 20px; width: min(420px, calc(100vw - 32px)); }
+  dialog::backdrop { background: rgb(0 0 0 / .35); }
+  dialog h2 { font-size: 17px; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  dialog label { display: grid; gap: 4px; font-size: 14px; }
+  dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
   code { font-size: 12.5px; background: var(--bg); padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
 </style>
 </head>
@@ -170,6 +175,17 @@
 
 <div id="toast" role="status" aria-live="polite"></div>
 
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form method="dialog" class="stack">
+    <h2 id="dlgTitle"></h2>
+    <div id="dlgFields" class="stack"></div>
+    <div class="buttons">
+      <button value="cancel" formnovalidate>Abbrechen</button>
+      <button value="ok" class="primary" id="dlgOk">Sichern</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 const $ = (id) => document.getElementById(id);
 let state = null;
@@ -195,6 +211,26 @@ async function api(path, options = {}) {
   return res.status === 204 ? null : res.json();
 }
 const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+// Ein Dialog für alle Namen und Texte. fields: [{ name, label, value, required, placeholder }].
+// Liefert die Werte als Objekt oder null bei Abbrechen.
+function ask(title, fields, okLabel = "Sichern") {
+  const dlg = $("dlg");
+  $("dlgTitle").textContent = title;
+  $("dlgOk").textContent = okLabel;
+  const inputs = fields.map((f) => el("input", { type: "text", name: f.name, value: f.value ?? "",
+    required: !!f.required, pattern: f.required ? ".*\\S.*" : ".*", title: f.required ? "Darf nicht leer sein." : "", placeholder: f.placeholder ?? "", maxLength: 200 }));
+  $("dlgFields").replaceChildren(...fields.map((f, i) => el("label", {}, f.label, inputs[i])));
+  dlg.returnValue = "";
+  dlg.showModal();
+  inputs[0].select();
+  return new Promise((resolve) => {
+    dlg.addEventListener("close", () => {
+      if (dlg.returnValue !== "ok") return resolve(null);
+      resolve(Object.fromEntries(inputs.map((x) => [x.name, x.value.trim()])));
+    }, { once: true });
+  });
+}
 
 function fmtTime(iso) {
   if (!iso) return "–";
@@ -257,9 +293,9 @@ function renderDisplays() {
         ...ROTATIONS.map(([v, label]) => el("option", { value: String(v), textContent: label, selected: String(v) === String(d.rotation) })));
       rotSel.onchange = () => act(() => api(`/displays/${d.id}`, json("PATCH", { rotation: rotSel.value === "device" ? "device" : Number(rotSel.value) })), "Drehung geändert.");
       const rename = el("button", { className: "small", textContent: "✎", title: "Umbenennen", "aria-label": `${d.name} umbenennen` });
-      rename.onclick = () => {
-        const name = prompt("Name des Displays", d.name);
-        if (name) act(() => api(`/displays/${d.id}`, json("PATCH", { name })), "Gespeichert.");
+      rename.onclick = async () => {
+        const v = await ask("Display umbenennen", [{ name: "name", label: "Name", value: d.name, required: true }]);
+        if (v) act(() => api(`/displays/${d.id}`, json("PATCH", { name: v.name })), "Gespeichert.");
       };
       const remove = el("button", { className: "small danger", textContent: "✕", title: "Entfernen", "aria-label": `${d.name} entfernen` });
       // Ohne Nachfrage: Ein entferntes Display meldet sich beim nächsten Abruf von selbst wieder.
@@ -374,11 +410,11 @@ async function coverAction(c, action) {
     return act(() => api(`/covers/${c.id}`, { method: "DELETE" }), "Gelöscht.");
   }
   if (action === "edit") {
-    const title = prompt("Titel", c.title);
-    if (title === null) return;
-    const author = prompt("Autor:in", c.author || "");
-    if (author === null) return;
-    return act(() => api(`/covers/${c.id}`, json("PATCH", { title, author })), "Gespeichert.");
+    const v = await ask("Cover bearbeiten", [
+      { name: "title", label: "Titel", value: c.title, required: true },
+      { name: "author", label: "Autor:in", value: c.author || "" },
+    ]);
+    if (v) return act(() => api(`/covers/${c.id}`, json("PATCH", v)), "Gespeichert.");
   }
 }
 
@@ -386,8 +422,9 @@ const patchGroup = (body, msg) => act(() => api(`/groups/${group().id}`, json("P
 
 $("groupSel").onchange = (e) => { groupId = e.target.value; localStorage.setItem("regalblick.group", groupId); render(); };
 $("groupNew").onclick = async () => {
-  const name = prompt("Name der neuen Gruppe, z. B. „Wohnzimmer“");
-  if (!name) return;
+  const v = await ask("Neue Gruppe", [{ name: "name", label: "Name", required: true, placeholder: "z. B. Wohnzimmer" }], "Anlegen");
+  if (!v) return;
+  const name = v.name;
   try {
     const g = await api("/groups", json("POST", { name }));
     groupId = g.id; localStorage.setItem("regalblick.group", groupId);
@@ -395,9 +432,9 @@ $("groupNew").onclick = async () => {
     toast("Gruppe angelegt. Displays ordnest du links unter „Displays“ zu.");
   } catch (e) { toast(e.message); }
 };
-$("groupRename").onclick = () => {
-  const name = prompt("Name der Gruppe", group().name);
-  if (name) patchGroup({ name }, "Gespeichert.");
+$("groupRename").onclick = async () => {
+  const v = await ask("Gruppe umbenennen", [{ name: "name", label: "Name", value: group().name, required: true }]);
+  if (v) patchGroup({ name: v.name }, "Gespeichert.");
 };
 $("groupDelete").onclick = () => {
   const g = group();
