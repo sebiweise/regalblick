@@ -1,5 +1,14 @@
 # Regalblick
 
+[![CI](https://github.com/sebiweise/regalblick/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/sebiweise/regalblick/actions/workflows/ci.yml)
+[![Security](https://github.com/sebiweise/regalblick/actions/workflows/security.yml/badge.svg?branch=master)](https://github.com/sebiweise/regalblick/actions/workflows/security.yml)
+[![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=sebiweise_regalblick&metric=alert_status)](https://sonarcloud.io/summary/overall?id=sebiweise_regalblick)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=sebiweise_regalblick&metric=security_rating)](https://sonarcloud.io/summary/overall?id=sebiweise_regalblick)
+[![Maintainability](https://sonarcloud.io/api/project_badges/measure?project=sebiweise_regalblick&metric=sqale_rating)](https://sonarcloud.io/summary/overall?id=sebiweise_regalblick)
+[![Release](https://img.shields.io/github/v/release/sebiweise/regalblick)](https://github.com/sebiweise/regalblick/releases/latest)
+[![Image](https://img.shields.io/badge/image-ghcr.io-blue?logo=docker)](https://github.com/sebiweise/regalblick/pkgs/container/regalblick)
+[![Lizenz: MIT](https://img.shields.io/github/license/sebiweise/regalblick)](LICENSE)
+
 Ein alter Kindle als Cover-Display im Bücherregal: Bücher-Cover werden über eine kleine Web-Oberfläche verwaltet und rotieren automatisch. Statt oder neben dem Kindle gehen auch Tablets, alte Smartphones und E-Paper-Displays am ESP32. Steuern lässt sich das Ganze zusätzlich per Home Assistant (MQTT Discovery).
 
 ```
