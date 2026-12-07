@@ -41,6 +41,7 @@ import {
 import { CONTENT_TYPES, renderGroup, targetFor, thumbnail, type ImageFormat } from "./render.js";
 import { secondsUntilNextChange, startRotation } from "./rotation.js";
 import { clampSize, DEFAULT_DISPLAY_ID, DEFAULT_GROUP_ID, itemLabel, parseRotation, store } from "./store.js";
+import { installation, version } from "./version.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.resolve(here, "../public");
@@ -178,8 +179,11 @@ async function readJson<T = Record<string, unknown>>(c: Context): Promise<T> {
   throw new HttpError(400, "Ungültiger JSON-Body.");
 }
 
-/** Zustand plus Angaben zum Server; publicUrl nennt der Oberfläche die Adresse für Displays (unter Ingress unbekannt). */
-api.get("/state", (c) => c.json({ ...store.snapshot(), server: { publicUrl: config.publicUrl || undefined } }));
+/**
+ * Zustand plus Angaben zum Server: publicUrl nennt der Oberfläche die Adresse für Displays (unter Ingress unbekannt),
+ * version und installation stehen in der Fußzeile und im Link für Fehlermeldungen.
+ */
+api.get("/state", (c) => c.json({ ...store.snapshot(), server: { publicUrl: config.publicUrl || undefined, version, installation } }));
 
 /** Bibliothek seitenweise, optional gefiltert nach Titel oder Autor:in: { items, page, pageSize, pages, total } */
 api.get("/covers", (c) => {

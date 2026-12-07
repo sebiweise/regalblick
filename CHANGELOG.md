@@ -11,6 +11,11 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Fußzeile mit der laufenden Version und Installationsart (Docker, Home-Assistant-App), Links zu Anleitung, Änderungen, Releases und Lizenz. „Fehler melden“ öffnet ein GitHub-Issue mit der Vorlage und trägt die Version schon ein; „Wunsch äußern“ ebenso mit der Vorlage für Wünsche.
+- Darstellung wählbar: System, Hell oder Dunkel. Die Wahl gilt für diesen Browser; ohne Wahl folgt die Oberfläche wie bisher dem System.
+
 ## [0.2.0] - 2026-12-07
 
 ### Neu

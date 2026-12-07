@@ -212,7 +212,7 @@ Bodys werden geprüft (Schemas in `src/schemas.ts`). Ungültige Eingaben beantwo
 | `GET` | `/display/:id` | Vollbild-Anzeige im Browser |
 | `GET` | `/kindle.png?id=…`, `/kindle/sleep?id=…` | Kurzform; ohne `id` gilt das Display `kindle` |
 | `GET` | `/group/:id/preview.png` | Aktuelles Bild einer Gruppe in Standardgröße |
-| `GET` | `/api/state` | Kompletter Zustand: Cover, Gruppen, Displays |
+| `GET` | `/api/state` | Kompletter Zustand: Cover, Gruppen, Displays; dazu `server` mit `version`, `installation` (`Docker`, `Home-Assistant-App`, `Node.js`) und `publicUrl` |
 | `POST` | `/api/covers` | Upload (`multipart/form-data`: `file`, `title`, `author`, `kind` = `cover` oder `image`) |
 | `POST` | `/api/covers/quote` | Zitat, `{ "text", "author", "title" (Quelle) }`, Text höchstens 600 Zeichen |
 | `POST` | `/api/covers/reading` | „Gerade gelesen“ zu einem Cover der Bibliothek, `{ "bookId", "progress" (0–100, optional) }` |
