@@ -30,6 +30,7 @@ import {
   groupPatchBody,
   isbnBody,
   listQuery,
+  migrationStartBody,
   moveBody,
   openLibraryBody,
   quoteBody,
@@ -40,7 +41,7 @@ import {
 } from "./schemas.js";
 import { CONTENT_TYPES, renderGroup, targetFor, thumbnail, type ImageFormat } from "./render.js";
 import { secondsUntilNextChange, startRotation } from "./rotation.js";
-import { clampSize, DEFAULT_DISPLAY_ID, DEFAULT_GROUP_ID, itemLabel, parseRotation, store } from "./store.js";
+import { clampSize, DEFAULT_DISPLAY_ID, DEFAULT_GROUP_ID, itemLabel, parseRotation, stateFile, store } from "./store.js";
 import { installation, version } from "./version.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -183,7 +184,41 @@ async function readJson<T = Record<string, unknown>>(c: Context): Promise<T> {
  * Zustand plus Angaben zum Server: publicUrl nennt der Oberfläche die Adresse für Displays (unter Ingress unbekannt),
  * version und installation stehen in der Fußzeile und im Link für Fehlermeldungen.
  */
-api.get("/state", (c) => c.json({ ...store.snapshot(), server: { publicUrl: config.publicUrl || undefined, version, installation } }));
+api.get("/state", (c) =>
+  c.json({
+    ...store.snapshot(),
+    migration: store.migrationStatus(),
+    server: { publicUrl: config.publicUrl || undefined, version, installation },
+  }),
+);
+
+// ---- Übernahme aus state.json (bis 0.2) ------------------------------------------------
+
+/** Solange die Übernahme aussteht, wird nichts gespeichert: Änderungen wären sonst verloren. */
+api.use("*", async (c, next) => {
+  if (store.migrationPending && c.req.method !== "GET" && !c.req.path.startsWith("/api/migration")) {
+    throw new HttpError(409, "Erst die gespeicherten Daten übernehmen (Seite „Datenübernahme“), dann sind Änderungen wieder möglich.");
+  }
+  await next();
+});
+
+api.get("/migration", (c) => c.json(store.migrationStatus()));
+
+/** Die alte Datei zum Aufheben, solange sie noch da ist */
+api.get("/migration/state.json", async (c) => {
+  if (!store.migrationPending) throw new HttpError(404, "Es gibt keine state.json mehr.");
+  const data = await fs.readFile(stateFile);
+  c.header("Content-Type", "application/json");
+  c.header("Content-Disposition", 'attachment; filename="regalblick-state.json"');
+  c.header("Cache-Control", "no-store");
+  return c.body(data);
+});
+
+api.post("/migration", async (c) => {
+  await body(c, migrationStartBody);
+  if (!store.migrationPending) throw new HttpError(409, "Die Daten sind schon übernommen.");
+  return c.json(await store.migrateStateFile());
+});
 
 /** Bibliothek seitenweise, optional gefiltert nach Titel oder Autor:in: { items, page, pageSize, pages, total } */
 api.get("/covers", (c) => {

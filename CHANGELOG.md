@@ -6,10 +6,18 @@ Regeln für diese Datei:
 
 - Jeder Pull Request trägt seine Änderung unter **Unveröffentlicht** ein, in Worten für Nutzer.
 - Gruppen: `### Neu`, `### Geändert`, `### Behoben`, `### Entfernt` und `### Daten`.
-- Unter `### Daten` steht alles, was beim Update gespeicherte Daten (`state.json`, Cover-Ordner) umbaut oder verwirft.
+- Unter `### Daten` steht alles, was beim Update gespeicherte Daten (Datenbank `regalblick.db`, früher `state.json`, Cover-Ordner) umbaut oder verwirft.
 - Versionen folgen [Semantic Versioning](https://semver.org/lang/de/). Ein Release legt der Workflow „Release vorbereiten“ an, siehe [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
 ## [Unveröffentlicht]
+
+### Geändert
+
+- Home-Assistant-App: Backups halten die App kurz an, damit die Datenbank vollständig gesichert wird. Displays zeigen in der Zeit weiter ihr letztes Bild.
+
+### Daten
+
+- Cover, Gruppen und Displays liegen jetzt in einer SQLite-Datenbank (`regalblick.db` im Datenordner) statt in `state.json`. Die Übernahme startet nicht von selbst: Nach dem Update zeigt die Web-Oberfläche die Seite „Datenübernahme“. Dort lässt sich die `state.json` herunterladen; nach der Bestätigung, dass ein Backup existiert, übernimmt „Übernahme starten“ die Daten, prüft sie und löscht danach die `state.json`. Bis dahin zeigen Displays weiter ihre Bilder, Änderungen über Oberfläche und API sind gesperrt, und Akkustände oder Wechsel des aktuellen Covers werden erst mit der Übernahme gespeichert. Zurück zu 0.2: `regalblick.db` löschen und die heruntergeladene Datei als `state.json` in den Datenordner legen; Änderungen seit dem Update gehen dabei verloren.
 
 ## [0.2.1] - 2026-12-07
 

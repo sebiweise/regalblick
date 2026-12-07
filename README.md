@@ -76,7 +76,7 @@ Alle Variablen mit Erklärung stehen in [`.env.example`](.env.example). Der Serv
 | Variable | Standard | Beschreibung |
 | --- | --- | --- |
 | `PORT` | `8080` | HTTP-Port |
-| `DATA_DIR` | `./data` | Ablage für Cover und `state.json` |
+| `DATA_DIR` | `./data` | Ablage für Cover und die Datenbank `regalblick.db` (SQLite) |
 | `PUBLIC_URL` | – | Adresse, unter der HA den Server erreicht. Nötig für die Bildvorschau in HA. |
 | `ADMIN_PASSWORD` | – | Basic-Auth-Passwort für Web-UI und API (Benutzername beliebig). Die Bild-Endpunkte (`/display/…`, `/kindle.png`, `/group/…/preview.png`) bleiben offen. |
 | `INGRESS_PROXY_IP` | – | IP eines Proxys, der selbst anmeldet. Anfragen von dort brauchen kein `ADMIN_PASSWORD`. Setzt die Home-Assistant-App; sonst leer lassen. |
@@ -212,7 +212,7 @@ Bodys werden geprüft (Schemas in `src/schemas.ts`). Ungültige Eingaben beantwo
 | `GET` | `/display/:id` | Vollbild-Anzeige im Browser |
 | `GET` | `/kindle.png?id=…`, `/kindle/sleep?id=…` | Kurzform; ohne `id` gilt das Display `kindle` |
 | `GET` | `/group/:id/preview.png` | Aktuelles Bild einer Gruppe in Standardgröße |
-| `GET` | `/api/state` | Kompletter Zustand: Cover, Gruppen, Displays; dazu `server` mit `version`, `installation` (`Docker`, `Home-Assistant-App`, `Node.js`) und `publicUrl` |
+| `GET` | `/api/state` | Kompletter Zustand: Cover, Gruppen, Displays, `migration` (siehe `/api/migration`); dazu `server` mit `version`, `installation` (`Docker`, `Home-Assistant-App`, `Node.js`) und `publicUrl` |
 | `POST` | `/api/covers` | Upload (`multipart/form-data`: `file`, `title`, `author`, `kind` = `cover` oder `image`) |
 | `POST` | `/api/covers/quote` | Zitat, `{ "text", "author", "title" (Quelle) }`, Text höchstens 600 Zeichen |
 | `POST` | `/api/covers/reading` | „Gerade gelesen“ zu einem Cover der Bibliothek, `{ "bookId", "progress" (0–100, optional) }` |
@@ -231,6 +231,9 @@ Bodys werden geprüft (Schemas in `src/schemas.ts`). Ungültige Eingaben beantwo
 | `POST` | `/api/groups/:id/next`, `/api/groups/:id/previous` | Blättern |
 | `PATCH` | `/api/displays/:id` | `{ "name", "groupId", "rotation" ("device" oder 0/90/180/270), "width", "height" }` |
 | `DELETE` | `/api/displays/:id` | Display vergessen; meldet es sich wieder, erscheint es neu |
+| `GET` | `/api/migration` | Stand der Übernahme einer alten `state.json` (bis 0.2): `pending` und Anzahl der Inhalte, Gruppen, Displays. Solange sie aussteht, antworten ändernde Aufrufe mit 409. |
+| `GET` | `/api/migration/state.json` | Alte `state.json` herunterladen, solange sie noch nicht übernommen ist |
+| `POST` | `/api/migration` | Übernahme starten, Body `{ "backupConfirmed": true }`; schreibt alles in die Datenbank, prüft es und löscht dann die `state.json` |
 | `POST` | `/api/next`, `/api/previous`, `PATCH` `/api/settings` | Kurzformen für die Standardgruppe |
 
 ## Mitmachen

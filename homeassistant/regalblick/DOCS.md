@@ -19,6 +19,8 @@ Ein alter, gejailbreakter Kindle zeigt im Bücherregal rotierende Buchcover, Zit
 
 ## Daten
 
-Cover, Gruppen und Displays liegen im Datenordner der App und sind in Backups von Home Assistant enthalten.
+Cover, Gruppen und Displays liegen im Datenordner der App (Bilder und eine SQLite-Datenbank) und sind in Backups von Home Assistant enthalten. Für das Backup hält Home Assistant die App kurz an, damit die Datenbank vollständig gesichert wird.
+
+Beim Update von Version 0.2 zeigt die Oberfläche zuerst die Seite „Datenübernahme“: Backup anlegen (Einstellungen → System → Backups), bestätigen und „Übernahme starten“ drücken. Bis dahin zeigen die Displays weiter ihre Bilder, Änderungen sind aber gesperrt.
 
 Mehr: <https://github.com/sebiweise/regalblick>

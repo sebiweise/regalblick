@@ -21,6 +21,9 @@ ports_description:
 services:
   - mqtt:want
 hassio_api: true
+# Die SQLite-Datenbank in /data nur im angehaltenen Zustand sichern, damit das Backup nie eine halb
+# geschriebene Datei enthält. Displays zeigen in der Zeit weiter ihr letztes Bild.
+backup: cold
 options:
   admin_password: ""
 schema:

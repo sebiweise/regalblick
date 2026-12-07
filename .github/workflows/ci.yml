@@ -39,6 +39,13 @@ jobs:
       - name: Typen
         run: pnpm typecheck
 
+      # Schema geändert, aber keine Migration erzeugt? Dann entsteht hier eine neue Datei in drizzle/.
+      - name: Datenbank-Migrationen aktuell
+        run: |
+          pnpm db:generate
+          git add -N drizzle
+          git diff --exit-code -- drizzle
+
       - name: Unit-Tests
         run: pnpm test
 
@@ -93,7 +100,11 @@ jobs:
           test "$user" = node
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/state)" = 401
           curl -sf -u x:pw -H "Content-Type: application/json" -d '{"name":"Test"}' localhost:8080/api/groups > /dev/null
-          docker exec app sh -c 'stat -c "%U %n" /data/state.json && grep -q "\"Test\"" /data/state.json'
+          # Datenbank gehört node, und die Gruppe übersteht einen Neustart
+          test "$(docker exec app stat -c %U /data/regalblick.db)" = node
+          docker restart app > /dev/null
+          for _ in $(seq 1 30); do curl -sf localhost:8080/healthz > /dev/null && break; sleep 1; done
+          curl -sf -u x:pw localhost:8080/api/state | grep -q '"name":"Test"'
 
   docker:
     name: Docker-Image bauen

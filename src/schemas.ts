@@ -135,6 +135,11 @@ export const displayPatchBody = z
     message: "Breite und Höhe nur zusammen angeben.",
     path: ["width"],
   });
+/** Start der Übernahme aus state.json: nur mit bestätigtem Backup */
+export const migrationStartBody = z.object({
+  backupConfirmed: z.literal(true, { error: "Bitte bestätigen, dass du ein Backup hast." }),
+});
+
 export const pageField = z.coerce
   .number({ error: "Ungültige Seite." })
   .int("Ungültige Seite.")
