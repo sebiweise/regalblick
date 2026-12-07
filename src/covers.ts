@@ -36,7 +36,11 @@ export class HttpError extends Error {
   }
 }
 
-export async function addFromUpload(data: Buffer, meta: { title: string; author?: string }): Promise<Cover> {
+/** Hochgeladenes Bild als Buchcover oder als eigenes Bild (kind "image"). */
+export async function addFromUpload(
+  data: Buffer,
+  meta: { title: string; author?: string; kind?: "cover" | "image" },
+): Promise<Cover> {
   const id = randomUUID();
   const file = await saveImage(id, data);
   return store.addCover({ id, file, ...meta });
@@ -186,9 +190,23 @@ export async function addFromIsbn(isbnRaw: string, meta: { title?: string; autho
   return store.addCover({ id, file, title: title || `ISBN ${isbn}`, author });
 }
 
-export async function deleteCover(id: string): Promise<boolean> {
+/** Löscht einen Inhalt samt Bilddatei; „Gerade gelesen“-Einträge zu diesem Cover gehen mit. Liefert die Zahl der entfernten Inhalte. */
+export async function deleteCover(id: string): Promise<number> {
   const removed = await store.removeCover(id);
-  if (!removed) return false;
-  await fs.rm(path.join(coversDir, removed.file), { force: true });
-  return true;
+  for (const item of removed) {
+    if (item.file) await fs.rm(path.join(coversDir, item.file), { force: true });
+  }
+  return removed.length;
+}
+
+/** Zitat oder kurzer Text; wird als Schrift gerendert. */
+export function addQuote(input: { text: string; author?: string; title?: string }): Promise<Cover> {
+  return store.addCover({ kind: "quote", text: input.text, author: input.author, title: input.title });
+}
+
+/** „Gerade gelesen“ zu einem Cover oder Bild der Bibliothek. */
+export function addReading(input: { bookId: string; progress?: number }): Promise<Cover> {
+  const book = store.getCover(input.bookId);
+  if (!store.isBook(book)) throw new HttpError(400, "„Gerade gelesen“ braucht ein Cover oder Bild aus der Bibliothek.");
+  return store.addCover({ kind: "reading", bookId: book.id, progress: input.progress });
 }

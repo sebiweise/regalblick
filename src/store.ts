@@ -4,13 +4,68 @@ import path from "node:path";
 import { randomInt, randomUUID } from "node:crypto";
 import { config } from "./config.js";
 
+/**
+ * Art eines Inhalts:
+ * - cover: Buchcover (Upload, Suche, ISBN)
+ * - image: eigenes Bild, z. B. Foto oder Zeichnung
+ * - quote: Zitat oder kurzer Text, als Schrift gerendert
+ * - reading: „Gerade gelesen“, zeigt ein Cover der Bibliothek mit Fortschritt
+ */
+export type ItemKind = "cover" | "image" | "quote" | "reading";
+export const ITEM_KINDS: readonly ItemKind[] = ["cover", "image", "quote", "reading"];
+
+/** Ein Inhalt der Bibliothek. Heißt aus Kompatibilität weiter Cover (state.json, API /api/covers). */
 export interface Cover {
   id: string;
+  /** Fehlt in Daten vor 0.2.0 und gilt dann als "cover" */
+  kind: ItemKind;
+  /** Buchtitel; bei Bildern die Beschriftung, bei Zitaten die Quelle (darf leer sein) */
   title: string;
   author?: string;
-  /** Dateiname im covers-Ordner */
-  file: string;
+  /** Dateiname im covers-Ordner; nur bei cover und image */
+  file?: string;
+  /** Text eines Zitats */
+  text?: string;
+  /** reading: ID des Covers, das gerade gelesen wird */
+  bookId?: string;
+  /** reading: Fortschritt in Prozent (0–100), optional */
+  progress?: number;
   addedAt: string;
+}
+
+export interface NewItem {
+  kind?: ItemKind;
+  title?: string;
+  author?: string;
+  file?: string;
+  text?: string;
+  bookId?: string;
+  progress?: number;
+  id?: string;
+}
+
+export interface ItemPatch {
+  title?: string;
+  author?: string;
+  text?: string;
+  bookId?: string;
+  /** null entfernt den Fortschritt */
+  progress?: number | null;
+}
+
+/** Lesbarer Name eines Inhalts für Listen, HA-Auswahl und Meldungen. */
+export function itemLabel(item: Cover, book?: Cover): string {
+  switch (item.kind) {
+    case "quote": {
+      const text = item.text ?? "";
+      const short = text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text;
+      return item.author ? `„${short}“ – ${item.author}` : `„${short}“`;
+    }
+    case "reading":
+      return `Gerade gelesen: ${book?.title ?? item.title}`;
+    default:
+      return item.author ? `${item.title} – ${item.author}` : item.title;
+  }
 }
 
 export interface Settings {
@@ -227,12 +282,18 @@ class Store extends EventEmitter {
 
   // ---- Cover -------------------------------------------------------------
 
-  async addCover(input: { title: string; author?: string; file: string; id?: string }): Promise<Cover> {
+  async addCover(input: NewItem): Promise<Cover> {
+    const kind = input.kind ?? "cover";
     const cover: Cover = {
       id: input.id ?? randomUUID(),
-      title: input.title.trim() || "Ohne Titel",
+      kind,
+      // Zitate dürfen ohne Quelle sein, alles andere braucht einen Namen
+      title: input.title?.trim() || (kind === "quote" || kind === "reading" ? "" : "Ohne Titel"),
       author: input.author?.trim() || undefined,
       file: input.file,
+      text: input.text?.trim() || undefined,
+      bookId: input.bookId,
+      progress: input.progress,
       addedAt: new Date().toISOString(),
     };
     this.state.covers.push(cover);
@@ -241,16 +302,52 @@ class Store extends EventEmitter {
     return cover;
   }
 
-  async updateCover(id: string, patch: { title?: string; author?: string }): Promise<Cover | undefined> {
+  async updateCover(id: string, patch: ItemPatch): Promise<Cover | undefined> {
     const cover = this.getCover(id);
     if (!cover) return undefined;
-    if (patch.title !== undefined) cover.title = String(patch.title).trim() || cover.title;
+    if (patch.title !== undefined) {
+      const title = String(patch.title).trim();
+      // Cover und Bilder behalten ihren Titel, wenn der neue leer ist; die Quelle eines Zitats darf weg
+      cover.title = title || (cover.kind === "quote" ? "" : cover.title);
+    }
     if (patch.author !== undefined) cover.author = String(patch.author).trim() || undefined;
+    if (patch.text !== undefined && cover.kind === "quote") cover.text = String(patch.text).trim() || cover.text;
+    if (cover.kind === "reading") {
+      if (patch.bookId !== undefined && this.isBook(this.getCover(patch.bookId))) cover.bookId = patch.bookId;
+      if (patch.progress !== undefined) cover.progress = patch.progress ?? undefined;
+    }
     await this.changed();
     return cover;
   }
 
-  async removeCover(id: string): Promise<Cover | undefined> {
+  /** Kann ein Inhalt als Buch für „Gerade gelesen“ dienen? Nur Cover und Bilder haben ein Bild. */
+  isBook(item: Cover | undefined): item is Cover & { file: string } {
+    return !!item && (item.kind === "cover" || item.kind === "image") && !!item.file;
+  }
+
+  /** „Gerade gelesen“-Einträge, die auf dieses Cover zeigen */
+  readingsOf(bookId: string): Cover[] {
+    return this.state.covers.filter((c) => c.kind === "reading" && c.bookId === bookId);
+  }
+
+  /**
+   * Entfernt einen Inhalt und alle „Gerade gelesen“-Einträge, die auf ihn zeigen.
+   * Liefert die entfernten Inhalte (zuerst den angefragten), leer wenn es ihn nicht gibt.
+   */
+  async removeCover(id: string): Promise<Cover[]> {
+    if (!this.getCover(id)) return [];
+    const ids = [id, ...this.readingsOf(id).map((r) => r.id)];
+    const removed: Cover[] = [];
+    for (const rid of ids) {
+      const item = this.detach(rid);
+      if (item) removed.push(item);
+    }
+    await this.changed();
+    return removed;
+  }
+
+  /** Nimmt einen Inhalt aus Bibliothek und Gruppen, ohne zu speichern. */
+  private detach(id: string): Cover | undefined {
     const idx = this.state.covers.findIndex((c) => c.id === id);
     if (idx < 0) return undefined;
     // Gruppen, die das Cover gerade zeigen, rücken auf das folgende Cover ihrer Auswahl
@@ -271,7 +368,6 @@ class Store extends EventEmitter {
       }
       this.ensureCurrent(g);
     }
-    await this.changed();
     return removed;
   }
 
@@ -454,7 +550,8 @@ export function clampSize(value: unknown): number | undefined {
 
 /** state.json einlesen, fehlende Felder auffüllen, alten Aufbau (eine Rotation, ein Kindle) übernehmen. */
 function migrate(raw: Partial<State> & LegacyState): State {
-  const covers = Array.isArray(raw.covers) ? raw.covers : [];
+  // Vor 0.2.0 gab es nur Buchcover: ohne kind ist es eins
+  const covers = (Array.isArray(raw.covers) ? raw.covers : []).map((c) => ({ ...c, kind: ITEM_KINDS.includes(c.kind) ? c.kind : "cover" }));
 
   let groups: Group[];
   if (Array.isArray(raw.groups)) {

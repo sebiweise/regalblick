@@ -172,3 +172,43 @@ describe("store: Displays", () => {
     for (const d of [...store.displays]) if (/^d\d+$/.test(d.id)) await store.deleteDisplay(d.id);
   });
 });
+
+describe("store: Inhaltsarten", () => {
+  it("macht aus Covern ohne Art beim Laden Buchcover", async () => {
+    await fs.writeFile(
+      stateFile,
+      JSON.stringify({ covers: [{ id: "alt", title: "Altes Buch", file: "alt.jpg", addedAt: "2026-01-01T00:00:00.000Z" }] }),
+    );
+    await store.load();
+    expect(store.getCover("alt")?.kind).toBe("cover");
+  });
+
+  it("legt Zitate ohne Titel an und behält beim Bearbeiten den Text, wenn der neue leer ist", async () => {
+    const q = await store.addCover({ kind: "quote", text: "  Ein Satz.  ", author: "Jemand" });
+    expect(q).toMatchObject({ kind: "quote", title: "", text: "Ein Satz.", author: "Jemand" });
+    await store.updateCover(q.id, { text: "  ", title: "Quelle" });
+    expect(store.getCover(q.id)).toMatchObject({ text: "Ein Satz.", title: "Quelle" });
+  });
+
+  it("löscht mit einem Buch auch seine „Gerade gelesen“-Einträge", async () => {
+    const book = await store.addCover({ kind: "cover", title: "Buch", file: "buch.jpg" });
+    const other = await store.addCover({ kind: "cover", title: "Anderes", file: "anderes.jpg" });
+    const reading = await store.addCover({ kind: "reading", bookId: book.id, progress: 10 });
+    const keep = await store.addCover({ kind: "reading", bookId: other.id });
+    const removed = await store.removeCover(book.id);
+    expect(removed.map((r) => r.id)).toEqual([book.id, reading.id]);
+    expect(store.getCover(reading.id)).toBeUndefined();
+    expect(store.getCover(keep.id)).toBeDefined();
+    expect(await store.removeCover("gibt-es-nicht")).toEqual([]);
+  });
+
+  it("ändert bei „Gerade gelesen“ Fortschritt und Buch, aber nur auf Cover mit Bild", async () => {
+    const book = await store.addCover({ kind: "cover", title: "Buch", file: "buch.jpg" });
+    const quote = await store.addCover({ kind: "quote", text: "Kein Buch" });
+    const reading = await store.addCover({ kind: "reading", bookId: book.id, progress: 10 });
+    await store.updateCover(reading.id, { progress: 55, bookId: quote.id });
+    expect(store.getCover(reading.id)).toMatchObject({ progress: 55, bookId: book.id });
+    await store.updateCover(reading.id, { progress: null });
+    expect(store.getCover(reading.id)?.progress).toBeUndefined();
+  });
+});

@@ -3,10 +3,19 @@
 export type Rotation = 0 | 90 | 180 | 270;
 export type RotationSetting = "device" | Rotation;
 
+export type ItemKind = "cover" | "image" | "quote" | "reading";
+
+/** Ein Inhalt der Bibliothek (Name aus Kompatibilität: Cover) */
 export interface Cover {
   id: string;
+  kind: ItemKind;
   title: string;
   author?: string;
+  /** Zitat */
+  text?: string;
+  /** „Gerade gelesen“: Cover der Bibliothek und Fortschritt in Prozent */
+  bookId?: string;
+  progress?: number;
   addedAt: string;
 }
 
