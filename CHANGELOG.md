@@ -11,6 +11,8 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+## [0.1.1] - 2026-12-07
+
 ### Behoben
 
 - Web-Oberfläche ohne Maus bedienbar: Bild für den Upload auswählen und ein Cover sofort anzeigen gehen jetzt auch per Tastatur, mit sichtbarem Fokus.
