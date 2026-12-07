@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
+import type { z } from "zod";
 import { config } from "./config.js";
 import {
   addFromIsbn,
@@ -16,6 +17,19 @@ import {
   searchThumbnail,
 } from "./covers.js";
 import { startMqtt, stopMqtt } from "./mqtt.js";
+import {
+  coverIdParam,
+  coverPatchBody,
+  displayPatchBody,
+  firstIssue,
+  groupCreateBody,
+  groupPatchBody,
+  isbnBody,
+  moveBody,
+  openLibraryBody,
+  searchQuery,
+  showBody,
+} from "./schemas.js";
 import { CONTENT_TYPES, renderGroup, targetFor, thumbnail, type ImageFormat } from "./render.js";
 import { secondsUntilNextChange, startRotation } from "./rotation.js";
 import { clampSize, DEFAULT_DISPLAY_ID, DEFAULT_GROUP_ID, parseRotation, store } from "./store.js";
@@ -125,6 +139,18 @@ app.use("*", async (c, next) => {
 const api = new Hono();
 
 /** JSON-Body lesen; leerer Body ergibt {}, kaputter Body 400. */
+/** Prüft einen Wert gegen ein Schema; Fehler werden zu 400 mit verständlicher Meldung. */
+function parse<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
+  const result = schema.safeParse(value);
+  if (!result.success) throw new HttpError(400, firstIssue(result.error));
+  return result.data;
+}
+
+/** JSON-Body lesen und gegen ein Schema prüfen. */
+async function body<S extends z.ZodType>(c: Context, schema: S): Promise<z.output<S>> {
+  return parse(schema, await readJson(c));
+}
+
 async function readJson<T = Record<string, unknown>>(c: Context): Promise<T> {
   const text = await c.req.text();
   if (!text.trim()) return {} as T;
@@ -153,28 +179,27 @@ api.post("/covers", async (c) => {
 });
 
 api.post("/covers/isbn", async (c) => {
-  const body = await readJson<{ isbn?: string; title?: string; author?: string }>(c);
-  if (!body.isbn) throw new HttpError(400, "ISBN fehlt.");
-  return c.json(await addFromIsbn(String(body.isbn), body), 201);
+  const { isbn, ...meta } = await body(c, isbnBody);
+  return c.json(await addFromIsbn(isbn, meta), 201);
 });
 
 /** Bücher bei Open Library suchen (Titel, Autor:in oder ISBN); nur Treffer mit Cover. */
-api.get("/search", async (c) => c.json(await searchOpenLibrary(c.req.query("q") ?? "")));
+api.get("/search", async (c) => c.json(await searchOpenLibrary(parse(searchQuery, c.req.query()).q)));
 
 /** Vorschaubild eines Suchtreffers, über den Server geholt. */
 api.get("/search/cover/:coverId", async (c) => {
-  const data = await searchThumbnail(c.req.param("coverId"));
+  const data = await searchThumbnail(parse(coverIdParam, c.req.param("coverId")));
   c.header("Cache-Control", "private, max-age=86400");
   return c.body(new Uint8Array(data), 200, { "Content-Type": "image/jpeg" });
 });
 
 /** Suchtreffer als Cover übernehmen. Body: { coverId, title, author? } */
 api.post("/covers/openlibrary", async (c) =>
-  c.json(await addFromOpenLibrary(await readJson<{ coverId?: unknown; title?: string; author?: string }>(c)), 201),
+  c.json(await addFromOpenLibrary(await body(c, openLibraryBody)), 201),
 );
 
 api.patch("/covers/:id", async (c) => {
-  const cover = await store.updateCover(c.req.param("id"), await readJson(c));
+  const cover = await store.updateCover(c.req.param("id"), await body(c, coverPatchBody));
   return cover ? c.json(cover) : c.json({ error: "Nicht gefunden" }, 404);
 });
 
@@ -183,15 +208,15 @@ api.delete("/covers/:id", async (c) =>
 );
 
 api.post("/covers/:id/move", async (c) => {
-  const { direction } = await readJson<{ direction?: string }>(c);
-  await store.moveCover(c.req.param("id"), direction === "up" ? "up" : "down");
+  const { direction } = await body(c, moveBody);
+  await store.moveCover(c.req.param("id"), direction);
   return c.json(store.snapshot());
 });
 
 /** Cover sofort anzeigen; ohne groupId in der Standardgruppe. */
 api.post("/covers/:id/show", async (c) => {
-  const { groupId } = await readJson<{ groupId?: string }>(c);
-  const ok = await store.setCurrent(groupId ? String(groupId) : DEFAULT_GROUP_ID, c.req.param("id"));
+  const { groupId } = await body(c, showBody);
+  const ok = await store.setCurrent(groupId ?? DEFAULT_GROUP_ID, c.req.param("id"));
   return ok ? c.json(store.snapshot()) : c.json({ error: "Das Cover gehört nicht zu dieser Gruppe." }, 404);
 });
 
@@ -217,20 +242,20 @@ api.post("/previous", async (c) => {
 });
 
 api.patch("/settings", async (c) => {
-  await store.updateGroup(DEFAULT_GROUP_ID, await readJson(c));
+  await store.updateGroup(DEFAULT_GROUP_ID, await body(c, groupPatchBody));
   return c.json(store.snapshot());
 });
 
 // ---- Gruppen
 
 api.post("/groups", async (c) => {
-  const { name } = await readJson<{ name?: string }>(c);
+  const { name } = await body(c, groupCreateBody);
   const group = await store.createGroup(name ?? "");
   return group ? c.json(group, 201) : c.json({ error: "Zu viele Gruppen." }, 400);
 });
 
 api.patch("/groups/:id", async (c) => {
-  const group = await store.updateGroup(c.req.param("id"), await readJson(c));
+  const group = await store.updateGroup(c.req.param("id"), await body(c, groupPatchBody));
   return group ? c.json(store.snapshot()) : c.json({ error: "Nicht gefunden" }, 404);
 });
 
@@ -255,7 +280,7 @@ api.post("/groups/:id/previous", async (c) => {
 // ---- Displays
 
 api.patch("/displays/:id", async (c) => {
-  const display = await store.updateDisplay(c.req.param("id"), await readJson(c));
+  const display = await store.updateDisplay(c.req.param("id"), await body(c, displayPatchBody));
   return display ? c.json(store.snapshot()) : c.json({ error: "Nicht gefunden" }, 404);
 });
 

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, fmtTime, json, type AppState, type Display } from "@/lib/api";
+import { requiredName } from "@shared/schemas";
 
 const ROTATIONS: [string, string][] = [["device", "Vom Gerät"], ["0", "0°"], ["90", "90°"], ["180", "180°"], ["270", "270°"]];
 
@@ -17,7 +18,7 @@ function DisplayItem({ d, state, act }: Props & { d: Display }) {
   const patch = (body: object, msg: string) => act(() => api(`/displays/${d.id}`, json("PATCH", body)), msg);
 
   async function rename() {
-    const v = await ask("Display umbenennen", [{ name: "name", label: "Name", value: d.name, required: true }]);
+    const v = await ask("Display umbenennen", [{ name: "name", label: "Name", value: d.name, schema: requiredName }]);
     if (v) await patch({ name: v.name }, "Gespeichert.");
   }
 

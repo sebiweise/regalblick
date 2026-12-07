@@ -192,6 +192,8 @@ Ein Log liegt unter `/mnt/us/extensions/regalblick/regalblick.log`.
 
 ## API
 
+Bodys werden geprüft (Schemas in `src/schemas.ts`). Ungültige Eingaben beantwortet der Server mit `400` und `{ "error": "…" }`, z. B. `{ "error": "Mindestens 1 Minute." }`. Schalter wie `paused` erwarten `true`/`false`, nicht `"true"`.
+
 | Methode | Pfad | Beschreibung |
 | --- | --- | --- |
 | `GET` | `/display/:id/image.png`, `/display/:id/image.bmp` | Bild für ein Display (ETag-fähig), Parameter siehe [Andere Displays](#andere-displays). `?preview=1` zählt nicht als Abruf. |

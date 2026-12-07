@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, DEFAULT_GROUP_ID, fmtTime, json, type AppState, type Group } from "@/lib/api";
+import { requiredName } from "@shared/schemas";
 
 interface Props {
   state: AppState;
@@ -19,7 +20,7 @@ export function GroupPanel({ state, group, onSelect, act }: Props) {
   const version = [group.currentId, group.settings.showCaption, current?.title, current?.author, group.coverCount].join("|");
 
   async function create() {
-    const v = await ask("Neue Gruppe", [{ name: "name", label: "Name", required: true, placeholder: "z. B. Wohnzimmer" }], "Anlegen");
+    const v = await ask("Neue Gruppe", [{ name: "name", label: "Name", schema: requiredName, placeholder: "z. B. Wohnzimmer" }], "Anlegen");
     if (!v) return;
     let created: Group | undefined;
     const ok = await act(async () => (created = await api<Group>("/groups", json("POST", { name: v.name }))),
@@ -28,7 +29,7 @@ export function GroupPanel({ state, group, onSelect, act }: Props) {
   }
 
   async function rename() {
-    const v = await ask("Gruppe umbenennen", [{ name: "name", label: "Name", value: group.name, required: true }]);
+    const v = await ask("Gruppe umbenennen", [{ name: "name", label: "Name", value: group.name, schema: requiredName }]);
     if (v) await act(() => api(`/groups/${group.id}`, json("PATCH", { name: v.name })), "Gespeichert.");
   }
 

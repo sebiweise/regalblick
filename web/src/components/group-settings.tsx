@@ -1,9 +1,15 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import type { z } from "zod";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { api, json, type AppState, type Group } from "@/lib/api";
+import { intervalForm } from "@/lib/schemas";
+import { MAX_INTERVAL_MINUTES } from "@shared/schemas";
 
 interface Props {
   state: AppState;
@@ -28,15 +34,19 @@ function SettingRow({ id, label, hint, checked, onChange }: { id: string; label:
 export function GroupSettings({ state, group, act }: Props) {
   const s = group.settings;
   const patch = (body: object, msg?: string) => act(() => api(`/groups/${group.id}`, json("PATCH", body)), msg);
-  // Entwurf nur während der Eingabe; sonst gilt der Wert vom Server.
-  const [draft, setDraft] = useState<string | null>(null);
+  // values: der Wert vom Server gilt, solange niemand tippt (keepDirtyValues)
+  const form = useForm<z.input<typeof intervalForm>, unknown, z.output<typeof intervalForm>>({
+    resolver: zodResolver(intervalForm),
+    values: { intervalMinutes: s.intervalMinutes },
+    resetOptions: { keepDirtyValues: true },
+    mode: "onChange",
+  });
+  const intervalError = form.formState.errors.intervalMinutes;
 
-  function saveInterval() {
-    const value = Number(draft);
-    setDraft(null);
-    if (draft === null || !Number.isInteger(value) || value === s.intervalMinutes) return;
-    void patch({ intervalMinutes: value }, "Intervall gespeichert.");
-  }
+  const saveInterval = form.handleSubmit(async ({ intervalMinutes }) => {
+    if (intervalMinutes === s.intervalMinutes) return form.reset({ intervalMinutes });
+    if (await patch({ intervalMinutes }, "Intervall gespeichert.")) form.reset({ intervalMinutes });
+  });
 
   return (
     <Card>
@@ -60,25 +70,28 @@ export function GroupSettings({ state, group, act }: Props) {
       <SettingRow id="paused" label="Rotation pausieren" checked={s.paused} onChange={(v) => patch({ paused: v })} />
       <SettingRow id="shuffle" label="Zufällige Reihenfolge" checked={s.shuffle} onChange={(v) => patch({ shuffle: v })} />
       <SettingRow id="caption" label="Titel und Autor:in einblenden" checked={s.showCaption} onChange={(v) => patch({ showCaption: v })} />
-      <div className="flex items-center justify-between gap-4">
-        <Label htmlFor="interval">Wechsel alle</Label>
-        <div className="flex items-center gap-2">
-          <Input
-            id="interval"
-            type="number"
-            min={1}
-            max={10080}
-            step={1}
-            inputMode="numeric"
-            className="w-24 text-right"
-            value={draft ?? String(s.intervalMinutes)}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={saveInterval}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          />
-          <span className="text-sm text-muted-foreground">Minuten</span>
+      <Field data-invalid={!!intervalError}>
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="interval">Wechsel alle</Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id="interval"
+              type="number"
+              min={1}
+              max={MAX_INTERVAL_MINUTES}
+              step={1}
+              inputMode="numeric"
+              className="w-24 text-right"
+              aria-invalid={!!intervalError}
+              aria-describedby={intervalError ? "interval-error" : undefined}
+              {...form.register("intervalMinutes", { onBlur: () => void saveInterval() })}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            />
+            <span className="text-sm text-muted-foreground">Minuten</span>
+          </div>
         </div>
-      </div>
+        <FieldError id="interval-error" className="text-right" errors={[intervalError]} />
+      </Field>
     </Card>
   );
 }
