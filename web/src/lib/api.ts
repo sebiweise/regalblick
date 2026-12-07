@@ -36,10 +36,21 @@ export interface Display {
   battery?: number;
 }
 
+/** Übernahme der alten state.json (bis 0.2) in die Datenbank; solange sie aussteht, sind Änderungen gesperrt. */
+export type MigrationStatus = { pending: false } | { pending: true; covers: number; groups: number; displays: number };
+
+export interface MigrationResult {
+  covers: number;
+  groups: number;
+  displays: number;
+  removedFile: boolean;
+}
+
 export interface AppState {
   covers: Cover[];
   groups: Group[];
   displays: Display[];
+  migration?: MigrationStatus;
   /** Angaben zum Server; publicUrl ist die Adresse für Displays, falls bekannt */
   server?: { publicUrl?: string; version?: string; installation?: string };
 }

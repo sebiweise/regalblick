@@ -26,6 +26,8 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 # display.html für Tablets und Browser; die Web-Oberfläche steckt in dist/public
 COPY public ./public
+# Migrationen der Datenbank, beim Start eingespielt (src/db/index.ts)
+COPY drizzle ./drizzle
 RUN mkdir -p /data && chown node:node /data
 VOLUME /data
 USER node

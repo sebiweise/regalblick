@@ -1,15 +1,28 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { config } from "./config.js";
-import { DEFAULT_DISPLAY_ID, DEFAULT_GROUP_ID, MAX_DISPLAYS, store } from "./store.js";
+import { dbFile } from "./db/index.js";
+import { DEFAULT_DISPLAY_ID, DEFAULT_GROUP_ID, MAX_DISPLAYS, stateFile, store } from "./store.js";
 
-const stateFile = path.join(config.dataDir, "state.json");
 const std = () => store.defaultGroup;
+/** Zustand wie in der API (ohne undefined-Felder) */
+const snap = () => JSON.parse(JSON.stringify(store.snapshot())) as unknown;
+const exists = (file: string) =>
+  fs.access(file).then(
+    () => true,
+    () => false,
+  );
+
+/** Leerer Datenordner wie bei einer Neuinstallation; alle Testdateien teilen sich einen. */
+async function resetData(): Promise<void> {
+  store.close();
+  await fs.mkdir(path.dirname(dbFile), { recursive: true });
+  for (const f of [dbFile, `${dbFile}-wal`, `${dbFile}-shm`, stateFile]) await fs.rm(f, { force: true });
+}
 
 describe("store: Übernahme alter Daten", () => {
   it("macht aus Einstellungen und Kindle der Version 0.0.0 Standardgruppe und Display", async () => {
-    await fs.mkdir(config.dataDir, { recursive: true });
+    await resetData();
     await fs.writeFile(
       stateFile,
       JSON.stringify({
@@ -28,11 +41,76 @@ describe("store: Übernahme alter Daten", () => {
     expect(std().coverIds).toBeNull();
     expect(store.getDisplay(DEFAULT_DISPLAY_ID)).toMatchObject({ battery: 42, groupId: DEFAULT_GROUP_ID, rotation: "device" });
   });
+
+  it("übernimmt erst nach Bestätigung, prüft und löscht dann die state.json", async () => {
+    // Fortsetzung: Daten aus state.json sind geladen, aber noch nicht in der Datenbank
+    expect(store.migrationStatus()).toEqual({ pending: true, covers: 1, groups: 1, displays: 1 });
+    expect(await exists(stateFile)).toBe(true);
+
+    // Displays laufen weiter; Änderungen bleiben bis zur Übernahme im Speicher
+    await store.reportDisplay(DEFAULT_DISPLAY_ID, { battery: 30 });
+    await store.reportDisplay("neu", {});
+    await store.load(); // Neustart ohne Übernahme: wieder aus der Datei, nichts gespeichert
+    expect(store.migrationPending).toBe(true);
+    expect(store.getDisplay(DEFAULT_DISPLAY_ID)?.battery).toBe(42);
+    expect(store.getDisplay("neu")).toBeUndefined();
+
+    await store.reportDisplay(DEFAULT_DISPLAY_ID, { battery: 30 });
+    expect(await store.migrateStateFile()).toEqual({ covers: 1, groups: 1, displays: 1, removedFile: true });
+    expect(store.migrationPending).toBe(false);
+    expect(await exists(stateFile)).toBe(false);
+    await expect(store.migrateStateFile()).rejects.toThrow();
+
+    await store.load();
+    expect(store.migrationPending).toBe(false);
+    expect(store.getDisplay(DEFAULT_DISPLAY_ID)?.battery).toBe(30); // Stand bei der Übernahme
+    expect(std().settings).toEqual({ intervalMinutes: 15, paused: true, showCaption: false, shuffle: false });
+  });
+
+  it("übernimmt Gruppen, Auswahl und Displays und löst Verweise auf fehlende Cover", async () => {
+    await resetData();
+    await fs.writeFile(
+      stateFile,
+      JSON.stringify({
+        covers: [
+          // „Gerade gelesen“ vor seinem Buch, und eines ohne Buch
+          { id: "r", kind: "reading", title: "", bookId: "b", progress: 40, addedAt: "2026-01-01T00:00:00.000Z" },
+          { id: "b", kind: "cover", title: "Buch", file: "b.jpg", addedAt: "2026-01-01T00:00:00.000Z" },
+          { id: "q", kind: "quote", title: "", text: "Satz", addedAt: "2026-01-01T00:00:00.000Z" },
+          { id: "lose", kind: "reading", title: "", bookId: "weg", addedAt: "2026-01-01T00:00:00.000Z" },
+        ],
+        groups: [
+          { id: "standard", name: "Standard", coverIds: null, settings: { intervalMinutes: 5 }, currentId: "weg" },
+          { id: "flur", name: "Flur", coverIds: ["q", "weg", "b", "q"], settings: { shuffle: true }, currentId: "q" },
+        ],
+        displays: [
+          { id: "kindle", name: "Kindle", groupId: "flur", rotation: 90, battery: 12 },
+          { id: "tablet", name: "Tablet", groupId: "gibt-es-nicht", rotation: "device" },
+        ],
+      }),
+    );
+    await store.load();
+
+    expect(store.covers.map((c) => c.id)).toEqual(["r", "b", "q", "lose"]);
+    expect(store.getCover("r")).toMatchObject({ bookId: "b", progress: 40 });
+    expect(store.getCover("lose")?.bookId).toBeUndefined();
+    expect(std().settings.intervalMinutes).toBe(5);
+    expect(std().currentId).toBe("r"); // fehlendes Cover: das erste der Gruppe
+    expect(store.getGroup("flur")).toMatchObject({ coverIds: ["b", "q"], currentId: "q", settings: { shuffle: true } });
+    expect(store.getDisplay("kindle")).toMatchObject({ groupId: "flur", rotation: 90, battery: 12 });
+    expect(store.getDisplay("tablet")?.groupId).toBe(DEFAULT_GROUP_ID);
+
+    // Beim nächsten Start kommt alles aus der Datenbank
+    await store.migrateStateFile();
+    const before = snap();
+    await store.load();
+    expect(snap()).toEqual(before);
+  });
 });
 
 describe("store", () => {
   it("startet ohne state.json mit der Standardgruppe", async () => {
-    await fs.rm(stateFile, { force: true });
+    await resetData();
     await store.load();
     expect(store.groups).toHaveLength(1);
     expect(store.displays).toHaveLength(0);
@@ -87,10 +165,12 @@ describe("store", () => {
     expect(await store.moveCover(c.id, "up")).toBe(false);
   });
 
-  it("speichert den Zustand in state.json", async () => {
-    const raw = JSON.parse(await fs.readFile(stateFile, "utf8"));
-    expect(raw.covers).toHaveLength(store.covers.length);
-    expect(raw.groups[0].settings.intervalMinutes).toBe(std().settings.intervalMinutes);
+  it("speichert in der Datenbank und lädt nach einem Neustart dasselbe", async () => {
+    expect(await exists(dbFile)).toBe(true);
+    expect(await exists(stateFile)).toBe(false);
+    const before = snap();
+    await store.load();
+    expect(snap()).toEqual(before);
   });
 });
 
@@ -139,6 +219,29 @@ describe("store: Gruppen", () => {
     await store.deleteGroup("auswahl");
     expect(store.getDisplay("flur")?.groupId).toBe(DEFAULT_GROUP_ID);
   });
+
+  it("behält Auswahl, Reihenfolge und Displays über einen Neustart", async () => {
+    const [first, second] = store.covers;
+    const g = (await store.createGroup("Neustart"))!;
+    await store.updateGroup(g.id, { coverIds: [second!.id], showCaption: true });
+    await store.updateGroup(DEFAULT_GROUP_ID, { coverIds: [] });
+    await store.moveCover(second!.id, "up");
+    await store.updateDisplay("flur", { groupId: g.id, rotation: 180, width: 600, height: 800 });
+    const before = snap();
+
+    await store.load();
+    expect(snap()).toEqual(before);
+    expect(store.covers.slice(0, 2).map((c) => c.id)).toEqual([second!.id, first!.id]);
+    expect(std().coverIds).toEqual([]);
+    expect(store.getGroup(g.id)?.coverIds).toEqual([second!.id]);
+    expect(store.getDisplay("flur")).toMatchObject({ groupId: g.id, rotation: 180, width: 600 });
+
+    // Gelöschte Gruppe: Display landet auch in der Datenbank in der Standardgruppe
+    await store.updateGroup(DEFAULT_GROUP_ID, { coverIds: null });
+    await store.deleteGroup(g.id);
+    await store.load();
+    expect(store.getDisplay("flur")?.groupId).toBe(DEFAULT_GROUP_ID);
+  });
 });
 
 describe("store: Displays", () => {
@@ -175,10 +278,14 @@ describe("store: Displays", () => {
 
 describe("store: Inhaltsarten", () => {
   it("macht aus Covern ohne Art beim Laden Buchcover", async () => {
+    await resetData();
     await fs.writeFile(
       stateFile,
       JSON.stringify({ covers: [{ id: "alt", title: "Altes Buch", file: "alt.jpg", addedAt: "2026-01-01T00:00:00.000Z" }] }),
     );
+    await store.load();
+    expect(store.getCover("alt")?.kind).toBe("cover");
+    await store.migrateStateFile();
     await store.load();
     expect(store.getCover("alt")?.kind).toBe("cover");
   });

@@ -39,6 +39,13 @@ jobs:
       - name: Typen
         run: pnpm typecheck
 
+      # Schema geändert, aber keine Migration erzeugt? Dann entsteht hier eine neue Datei in drizzle/.
+      - name: Datenbank-Migrationen aktuell
+        run: |
+          pnpm db:generate
+          git add -N drizzle
+          git diff --exit-code -- drizzle
+
       - name: Unit-Tests
         run: pnpm test
 

@@ -4,6 +4,7 @@ import {
   authorField,
   intervalField,
   MAX_UPLOAD_BYTES,
+  migrationStartBody,
   progressField,
   quoteTextField,
   searchQueryField,
@@ -40,3 +41,6 @@ export const readingForm = z.object({
 
 /** "" → undefined, sonst die Zahl; passt zu progressText */
 export const parseProgress = (v: string): number | undefined => (v.trim() === "" ? undefined : Number(v));
+
+/** Datenübernahme: Häkchen beim Backup; die Meldung kommt aus dem Schema des Servers */
+export const migrationForm = z.object({ backupConfirmed: z.boolean().pipe(migrationStartBody.shape.backupConfirmed) });

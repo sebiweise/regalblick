@@ -29,7 +29,7 @@ async function saveImage(id: string, data: Buffer): Promise<string> {
 
 export class HttpError extends Error {
   constructor(
-    public status: 400 | 404 | 413 | 502,
+    public status: 400 | 404 | 409 | 413 | 502,
     message: string,
   ) {
     super(message);

@@ -5,16 +5,19 @@ import { CoverList } from "@/components/cover-list";
 import { DisplaysPanel } from "@/components/displays-panel";
 import { GroupPanel } from "@/components/group-panel";
 import { GroupSettings } from "@/components/group-settings";
+import { MigrationPage } from "@/components/migration-page";
 import { SiteFooter } from "@/components/site-footer";
 import { Toaster } from "@/components/ui/sonner";
 import { useAppState } from "@/hooks/use-app-state";
-import { DEFAULT_GROUP_ID } from "@/lib/api";
+import { DEFAULT_GROUP_ID, type MigrationResult } from "@/lib/api";
 
 const GROUP_KEY = "regalblick.group";
 
 export function App() {
   const { state, error, load, act } = useAppState();
   const [groupId, setGroupId] = useState(() => localStorage.getItem(GROUP_KEY) || DEFAULT_GROUP_ID);
+  // Ergebnis der Datenübernahme, bis jemand „Zur Verwaltung“ drückt
+  const [migrated, setMigrated] = useState<MigrationResult | null>(null);
 
   function selectGroup(id: string) {
     setGroupId(id);
@@ -42,6 +45,18 @@ export function App() {
       </header>
       {!state || !group ? (
         <p className="mx-auto w-full max-w-[1100px] px-5 py-10 text-muted-foreground">{error ?? "Lädt …"}</p>
+      ) : state.migration?.pending || migrated ? (
+        <main className="mx-auto w-full max-w-[1100px] px-4 pt-3 pb-10 sm:px-5">
+          <MigrationPage
+            state={state}
+            result={migrated}
+            onMigrated={(result) => {
+              setMigrated(result);
+              void load();
+            }}
+            onDone={() => setMigrated(null)}
+          />
+        </main>
       ) : (
         <main className="mx-auto grid w-full max-w-[1100px] grid-cols-1 gap-5 px-4 pt-3 pb-10 sm:px-5 md:grid-cols-[360px_minmax(0,1fr)]">
           <div className="grid min-w-0 content-start gap-5">
