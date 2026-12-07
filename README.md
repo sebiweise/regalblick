@@ -1,16 +1,17 @@
 # Regalblick
 
-Ein alter Kindle als Cover-Display im Bücherregal: Bücher-Cover werden über eine kleine Web-Oberfläche verwaltet und rotieren automatisch. Steuern lässt sich das Ganze zusätzlich per Home Assistant (MQTT Discovery).
+Ein alter Kindle als Cover-Display im Bücherregal: Bücher-Cover werden über eine kleine Web-Oberfläche verwaltet und rotieren automatisch. Statt oder neben dem Kindle gehen auch Tablets, alte Smartphones und E-Paper-Displays am ESP32. Steuern lässt sich das Ganze zusätzlich per Home Assistant (MQTT Discovery).
 
 ```
-┌──────────────┐  /kindle.png   ┌─────────────────────┐   MQTT    ┌────────────────┐
-│ Kindle       │ ─────────────▶ │ Regalblick-Server   │ ◀───────▶ │ Home Assistant │
-│ (Jailbreak,  │   ?battery=…   │ Web-UI · Rotation   │           │ Select, Buttons│
-│  KUAL-Skript)│ ◀───────────── │ Bild-Rendering      │           │ Schalter, Akku │
-└──────────────┘   PNG 8-Bit    └─────────────────────┘           └────────────────┘
+┌──────────────┐  /display/<id>/image.png  ┌─────────────────────┐   MQTT    ┌────────────────┐
+│ Kindle       │ ────────────────────────▶ │ Regalblick-Server   │ ◀───────▶ │ Home Assistant │
+│ Tablet       │   ?battery=…&w=…&h=…      │ Web-UI · Gruppen    │           │ je Gruppe und  │
+│ ESP32-E-Ink  │ ◀──────────────────────── │ Rotation · Rendering│           │ Display ein    │
+└──────────────┘   PNG 8 Bit / BMP 1 Bit   └─────────────────────┘           │ Gerät          │
+                                                                             └────────────────┘
 ```
 
-Der Kindle holt nur ein fertiges Graustufen-PNG ab und zeigt es mit `eips` an. Die ganze Logik liegt auf dem Server.
+Die Displays holen nur ein fertiges Bild in ihrer Größe ab. Die ganze Logik liegt auf dem Server.
 
 ## Funktionen
 
@@ -18,8 +19,10 @@ Der Kindle holt nur ein fertiges Graustufen-PNG ab und zeigt es mit `eips` an. D
 - Reihenfolge ändern, Titel/Autor bearbeiten, Cover sofort anzeigen
 - Automatische Rotation mit einstellbarem Intervall, Pause und Zufallsmodus
 - Optional Titel und Autor:in unter dem Cover
-- Kindle meldet Akkustand und letzten Abruf zurück
-- Home Assistant: Cover-Auswahl, Weiter/Zurück, Pause, Intervall, Vorschau, Akku
+- Mehrere Displays, zusammengefasst in Gruppen mit eigener Cover-Auswahl und eigenen Einstellungen
+- Drehung je Display: fest eingestellt oder vom Gerät bestimmt; Tablets passen sich beim Drehen automatisch an
+- Displays melden Akkustand, Größe und letzten Abruf zurück
+- Home Assistant: je Gruppe Cover-Auswahl, Weiter/Zurück, Pause, Intervall, Vorschau; je Display Gruppe, Drehung, Akku
 
 ## Server starten
 
@@ -55,30 +58,90 @@ Alle Variablen mit Erklärung stehen in [`.env.example`](.env.example).
 | `PORT` | `8080` | HTTP-Port |
 | `DATA_DIR` | `./data` | Ablage für Cover und `state.json` |
 | `PUBLIC_URL` | – | Adresse, unter der HA den Server erreicht. Nötig für die Bildvorschau in HA. |
-| `ADMIN_PASSWORD` | – | Basic-Auth-Passwort für Web-UI und API (Benutzername beliebig). `/kindle.png` und `/kindle/sleep` bleiben offen. |
+| `ADMIN_PASSWORD` | – | Basic-Auth-Passwort für Web-UI und API (Benutzername beliebig). Die Bild-Endpunkte (`/display/…`, `/kindle.png`, `/group/…/preview.png`) bleiben offen. |
 | `MQTT_URL` | – | z. B. `mqtt://192.168.1.20:1883`. Leer = keine HA-Anbindung. |
 | `MQTT_USERNAME` / `MQTT_PASSWORD` | – | Zugangsdaten für den Broker |
 | `MQTT_DISCOVERY_PREFIX` | `homeassistant` | Discovery-Präfix von HA |
 | `MQTT_BASE_TOPIC` | `regalblick` | Basis-Topic für Status und Befehle |
-| `MQTT_DEVICE_ID` / `MQTT_DEVICE_NAME` | `regalblick` / `Regalblick` | Für mehrere Displays unterschiedlich setzen |
-| `DISPLAY_WIDTH` / `DISPLAY_HEIGHT` | `1236` / `1648` | Auflösung (Paperwhite 11. Gen) |
-| `DISPLAY_ROTATE` | `0` | Drehung in Grad, falls der Kindle quer steht |
+| `MQTT_DEVICE_ID` / `MQTT_DEVICE_NAME` | `regalblick` / `Regalblick` | ID und Name des Hauptgeräts in HA; nur ändern, wenn mehrere Server am selben Broker hängen |
+| `DISPLAY_WIDTH` / `DISPLAY_HEIGHT` | `1236` / `1648` | Größe für Displays, die keine melden (Paperwhite 11. Gen) |
+| `DISPLAY_ROTATE` | `0` | Drehung für Displays, die keine melden und keine fest eingestellt haben |
+
+## Gruppen und Displays
+
+Jedes Gerät, das Bilder abholt, ist ein **Display** mit eigener ID, z. B. `wohnzimmer` oder `flur-links`. Es meldet sich beim ersten Abruf selbst an und erscheint in der Web-Oberfläche unter **Displays**.
+
+Jedes Display gehört zu einer **Gruppe**. Alle Displays einer Gruppe zeigen dasselbe Cover. Jede Gruppe hat eigene Einstellungen: welche Cover (alle oder eine Auswahl), Intervall, Pause, Zufall und Titel. Die Gruppe **Standard** gibt es immer; neue Displays landen dort. Wer zwei Regale mit unterschiedlichen Büchern bespielen will, legt eine zweite Gruppe an und ordnet die Displays zu.
+
+**Drehung:** Steht ein Display quer, gestaltet der Server das Bild im Querformat und dreht es passend. Pro Display gilt entweder eine feste Drehung (0°, 90°, 180°, 270°) aus der Web-Oberfläche oder **Vom Gerät**: dann zählt, was das Display mit `rotate=` schickt. Die Browser-Anzeige meldet ihre aktuelle Bildschirmgröße und passt sich beim Drehen des Tablets sofort an. Bei Kindles stellst du die Drehung in der Web-Oberfläche oder in HA ein; das Kindle-Skript schickt keine.
+
+## Andere Displays
+
+Alles, was ein Bild per HTTP laden kann, lässt sich als Display nutzen. `<id>` frei wählen (a–z, 0–9, `-`, `_`, max. 32 Zeichen).
+
+| Gerät | Adresse |
+| --- | --- |
+| Tablet, altes Smartphone, Browser | `http://<server>:8080/display/<id>`: Vollbild, lädt zum nächsten Wechsel neu, meldet Größe und (wo möglich) Akku |
+| PNG, 8 Bit Graustufen | `http://<server>:8080/display/<id>/image.png` |
+| BMP, 1 Bit schwarz/weiß mit Dithering | `http://<server>:8080/display/<id>/image.bmp`, z. B. für ESP32 mit GxEPD2 oder Inkplate |
+
+Parameter (alle optional): `w` und `h` = Displaygröße in Pixeln, so wie das Gerät zeichnet (64 bis 4096), `rotate` = 0, 90, 180 oder 270, `battery` = Akku in Prozent. Ohne `w`/`h` gilt die zuletzt gemeldete Größe, sonst `DISPLAY_WIDTH`/`DISPLAY_HEIGHT`. Die Antwort trägt ein `ETag` und den Header `X-Regalblick-Sleep` mit den Sekunden bis zum nächsten Wechsel; dieselbe Zahl liefert `/display/<id>/sleep`.
+
+Beispiel für [ESPHome](https://esphome.io/components/online_image.html) mit einem 7,5"-E-Paper (800 × 480, quer). Eine Skizze, nicht auf echter Hardware getestet:
+
+```yaml
+http_request:
+
+online_image:
+  - id: cover
+    url: http://192.168.1.10:8080/display/flur/image.png?w=800&h=480
+    format: PNG
+    type: BINARY
+    on_download_finished:
+      - component.update: epaper
+
+display:
+  - platform: waveshare_epaper
+    id: epaper
+    model: 7.50inV2
+    # Pins je nach Board
+    update_interval: never
+    lambda: |-
+      it.image(0, 0, id(cover));
+
+interval:
+  - interval: 30min
+    then:
+      - component.update: cover
+```
 
 ## Home Assistant
 
-Voraussetzung ist ein MQTT-Broker (z. B. das Mosquitto-Add-on) und die MQTT-Integration in HA. Regalblick meldet sich per MQTT Discovery automatisch als Gerät **Regalblick** mit diesen Entitäten:
+Voraussetzung ist ein MQTT-Broker (z. B. das Mosquitto-Add-on) und die MQTT-Integration in HA. Regalblick meldet sich per MQTT Discovery automatisch an. Die Gruppe **Standard** ist das Gerät **Regalblick**, jede weitere Gruppe und jedes Display ein eigenes Gerät (**Regalblick Wohnzimmer** usw.). Gelöschte Gruppen und Displays verschwinden auch aus HA.
+
+Entitäten je Gruppe:
 
 | Entität | Typ | Zweck |
 | --- | --- | --- |
-| Aktuelles Cover | `select` | Cover direkt auswählen |
+| Aktuelles Cover | `select` | Cover der Gruppe direkt auswählen |
 | Nächstes / Vorheriges Cover | `button` | Blättern |
 | Rotation pausiert | `switch` | Automatischen Wechsel anhalten |
 | Zufällige Reihenfolge | `switch` | Shuffle |
 | Titel einblenden | `switch` | Titel/Autor unter dem Cover |
 | Wechselintervall | `number` | Minuten bis zum nächsten Cover |
-| Vorschau | `image` | Aktuelles Kindle-Bild (nur mit `PUBLIC_URL`) |
+| Vorschau | `image` | Aktuelles Bild der Gruppe (nur mit `PUBLIC_URL`) |
 | Nächster Wechsel, Anzahl Cover | `sensor` | Info |
-| Kindle Akku, Kindle zuletzt gesehen | `sensor` | Vom Gerät gemeldet |
+
+Entitäten je Display:
+
+| Entität | Typ | Zweck |
+| --- | --- | --- |
+| Gruppe | `select` | Display einer anderen Gruppe zuordnen |
+| Drehung | `select` | Vom Gerät, 0°, 90°, 180°, 270° |
+| Akku, Zuletzt gesehen | `sensor` | Vom Display gemeldet |
+| Bild | `image` | Was das Display gerade zeigt (nur mit `PUBLIC_URL`) |
+
+Die Entity-IDs sind stabil: Standardgruppe `select.regalblick_cover`, weitere Gruppen `select.regalblick_<gruppe>_cover`, Displays z. B. `sensor.regalblick_<display>_battery` (Bindestriche werden zu `_`).
 
 Beispiel-Automation: abends Rotation pausieren und ein bestimmtes Buch zeigen.
 
@@ -106,8 +169,8 @@ automation:
 Voraussetzung: ein [gejailbreakter Kindle](https://kindlemodding.org) mit KUAL. Welche Jailbreak-Methode passt, hängt von der Firmware-Version ab.
 
 1. `regalblick-kindle-X.Y.Z.zip` aus dem [neuesten Release](https://github.com/sebiweise/regalblick/releases/latest) in das Hauptverzeichnis des Kindle entpacken (per USB), sodass `extensions/regalblick/` entsteht. Alternativ den Ordner `kindle/extensions/regalblick` aus dem Repository kopieren.
-2. In `config.sh` die `SERVER_URL` setzen und den Modus wählen:
-   - `battery`: Kindle schläft zwischen den Abrufen und wacht zum nächsten geplanten Wechsel auf (`/kindle/sleep`), begrenzt durch `MIN_SLEEP`/`MAX_SLEEP`.
+2. In `config.sh` die `SERVER_URL` setzen, bei mehreren Kindles je eine eigene `DISPLAY_ID`. Gruppe und Drehung (z. B. 90° bei quer stehendem Kindle) stellst du danach in der Web-Oberfläche unter **Displays** ein; am Kindle ändert sich dafür nichts. Die Displaygröße erkennt das Skript über `eips -i`; klappt das nicht, `WIDTH`/`HEIGHT` setzen. Dann den Modus wählen:
+   - `battery`: Kindle schläft zwischen den Abrufen und wacht zum nächsten geplanten Wechsel seiner Gruppe auf (`/display/<id>/sleep`), begrenzt durch `MIN_SLEEP`/`MAX_SLEEP`.
    - `plugged`: Kindle bleibt wach und fragt alle `POLL_SECONDS` nach.
 3. KUAL öffnen → **Regalblick → Starten**.
 
@@ -121,17 +184,25 @@ Ein Log liegt unter `/mnt/us/extensions/regalblick/regalblick.log`.
 
 | Methode | Pfad | Beschreibung |
 | --- | --- | --- |
-| `GET` | `/kindle.png?battery=N` | Aktuelles Bild (ETag-fähig). `?preview=1` zählt nicht als Kindle-Abruf. |
-| `GET` | `/kindle/sleep` | Sekunden bis zum nächsten Wechsel (leer = keiner geplant) |
-| `GET` | `/api/state` | Kompletter Zustand |
+| `GET` | `/display/:id/image.png`, `/display/:id/image.bmp` | Bild für ein Display (ETag-fähig), Parameter siehe [Andere Displays](#andere-displays). `?preview=1` zählt nicht als Abruf. |
+| `GET` | `/display/:id/sleep` | Sekunden bis zum nächsten Wechsel der Gruppe (leer = keiner geplant) |
+| `GET` | `/display/:id` | Vollbild-Anzeige im Browser |
+| `GET` | `/kindle.png?id=…`, `/kindle/sleep?id=…` | Kurzform; ohne `id` gilt das Display `kindle` |
+| `GET` | `/group/:id/preview.png` | Aktuelles Bild einer Gruppe in Standardgröße |
+| `GET` | `/api/state` | Kompletter Zustand: Cover, Gruppen, Displays |
 | `POST` | `/api/covers` | Upload (`multipart/form-data`: `file`, `title`, `author`) |
 | `POST` | `/api/covers/isbn` | `{ "isbn": "…" }` |
 | `PATCH` | `/api/covers/:id` | `{ "title", "author" }` |
 | `DELETE` | `/api/covers/:id` | Cover löschen |
 | `POST` | `/api/covers/:id/move` | `{ "direction": "up" \| "down" }` |
-| `POST` | `/api/covers/:id/show` | Cover sofort anzeigen |
-| `POST` | `/api/next`, `/api/previous` | Blättern |
-| `PATCH` | `/api/settings` | `{ "intervalMinutes", "paused", "shuffle", "showCaption" }` |
+| `POST` | `/api/covers/:id/show` | Cover sofort anzeigen, `{ "groupId" }` (ohne: Standardgruppe) |
+| `POST` | `/api/groups` | Gruppe anlegen, `{ "name" }` |
+| `PATCH` | `/api/groups/:id` | `{ "name", "coverIds" (Liste oder null = alle), "intervalMinutes", "paused", "shuffle", "showCaption" }` |
+| `DELETE` | `/api/groups/:id` | Gruppe löschen, ihre Displays wechseln zu Standard |
+| `POST` | `/api/groups/:id/next`, `/api/groups/:id/previous` | Blättern |
+| `PATCH` | `/api/displays/:id` | `{ "name", "groupId", "rotation" ("device" oder 0/90/180/270), "width", "height" }` |
+| `DELETE` | `/api/displays/:id` | Display vergessen; meldet es sich wieder, erscheint es neu |
+| `POST` | `/api/next`, `/api/previous`, `PATCH` `/api/settings` | Kurzformen für die Standardgruppe |
 
 ## Mitmachen
 

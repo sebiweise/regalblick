@@ -24,6 +24,25 @@ battery_level() {
   lipc-get-prop com.lab126.powerd battLevel 2>/dev/null || gasgauge-info -c 2>/dev/null | tr -dc '0-9'
 }
 
+# Displaygröße als Query-Teil, z. B. "&w=1236&h=1648". Leer, wenn unbekannt.
+screen_query() {
+  w="$WIDTH"
+  h="$HEIGHT"
+  if [ -z "$w" ] || [ -z "$h" ]; then
+    # eips -i listet u. a. "xres: 1236 ... yres: 1648"; das Format unterscheidet sich je nach Firmware
+    info="$(eips -i 2>/dev/null)"
+    w="$(echo "$info" | grep -o 'xres: *[0-9]*' | head -n 1 | tr -dc '0-9')"
+    h="$(echo "$info" | grep -o 'yres: *[0-9]*' | head -n 1 | tr -dc '0-9')"
+    # Kindles stehen hochkant. Ein quer gemeldeter Framebuffer deutet auf ein Modell hin,
+    # bei dem eips selbst dreht; dann lieber die Größe vom Server nehmen.
+    if [ -z "$w" ] || [ -z "$h" ] || [ "$w" -gt "$h" ]; then
+      log "Displaygröße nicht erkannt (eips -i: ${w:-?}x${h:-?}), Größe vom Server gilt"
+      return 0
+    fi
+  fi
+  echo "&w=$w&h=$h"
+}
+
 wifi_up() {
   lipc-set-prop com.lab126.cmd wirelessEnable 1 2>/dev/null
   i=0
@@ -40,7 +59,8 @@ wifi_up() {
 
 fetch_and_draw() {
   bat="$(battery_level)"
-  if ! curl -fsS --max-time 30 -o "$TMP" "$SERVER_URL/kindle.png?battery=$bat"; then
+  url="$SERVER_URL/display/$DISPLAY_ID/image.png?battery=$bat$SCREEN"
+  if ! curl -fsS --max-time 30 -o "$TMP" "$url"; then
     log "Abruf fehlgeschlagen ($SERVER_URL)"
     return 1
   fi
@@ -60,7 +80,7 @@ fetch_and_draw() {
 }
 
 sleep_seconds() {
-  s="$(curl -fsS --max-time 10 "$SERVER_URL/kindle/sleep" 2>/dev/null | tr -dc '0-9')"
+  s="$(curl -fsS --max-time 10 "$SERVER_URL/display/$DISPLAY_ID/sleep" 2>/dev/null | tr -dc '0-9')"
   [ -z "$s" ] && s=$MAX_SLEEP
   s=$((s + 5)) # kurz nach dem Wechsel aufwachen
   [ "$s" -lt "$MIN_SLEEP" ] && s=$MIN_SLEEP
@@ -78,7 +98,9 @@ suspend_for() {
   sleep 2
 }
 
-log "Start (Modus: $MODE, Server: $SERVER_URL)"
+DISPLAY_ID="${DISPLAY_ID:-kindle}"
+SCREEN="$(screen_query)"
+log "Start (Modus: $MODE, Server: $SERVER_URL, Display: $DISPLAY_ID$SCREEN)"
 
 # Kindle-Oberfläche anhalten, damit sie nicht über das Bild zeichnet und keinen Bildschirmschoner zeigt
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null

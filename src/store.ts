@@ -23,51 +23,121 @@ export interface Settings {
   shuffle: boolean;
 }
 
-export interface KindleStatus {
+/** Drehung des Bildes im Uhrzeigersinn, damit es auf einem gedreht aufgestellten Display aufrecht steht. */
+export type Rotation = 0 | 90 | 180 | 270;
+/** "device" = das Display bestimmt die Drehung selbst (Query `rotate`), sonst fest eingestellt. */
+export type RotationSetting = "device" | Rotation;
+
+/** Gruppe: gemeinsame Cover-Auswahl, Rotation und Einstellungen für alle Displays darin. */
+export interface Group {
+  id: string;
+  name: string;
+  /** Cover der Gruppe in Bibliotheksreihenfolge; null = alle Cover, auch künftig hinzugefügte. */
+  coverIds: string[] | null;
+  settings: Settings;
+  currentId?: string;
+  /** Zeitpunkt, zu dem das aktuelle Cover gesetzt wurde (ISO) */
+  currentSince?: string;
+}
+
+/** Ein Gerät, das Bilder abholt. Meldet sich beim ersten Abruf selbst an. */
+export interface Display {
+  id: string;
+  name: string;
+  groupId: string;
+  rotation: RotationSetting;
+  /** Zuletzt gemeldete Drehung, gilt bei rotation = "device" */
+  reportedRotation?: Rotation;
+  /** Displaygröße im nativen Hochformat des Geräts; fehlt sie, gilt DISPLAY_WIDTH/HEIGHT */
+  width?: number;
+  height?: number;
   lastSeen?: string;
   battery?: number;
 }
 
-interface State {
-  covers: Cover[];
-  currentId?: string;
-  /** Zeitpunkt, zu dem das aktuelle Cover gesetzt wurde (ISO) */
-  currentSince?: string;
-  settings: Settings;
-  kindle: KindleStatus;
+/** Was ein Display beim Abruf über sich meldet. */
+export interface DisplayReport {
+  battery?: number;
+  width?: number;
+  height?: number;
+  rotation?: Rotation;
 }
 
-const defaultState: State = {
-  covers: [],
-  settings: { intervalMinutes: 60, paused: false, showCaption: false, shuffle: false },
-  kindle: {},
-};
+interface State {
+  covers: Cover[];
+  groups: Group[];
+  displays: Display[];
+}
+
+/** Aufbau bis Version 0.0.0: eine einzige Rotation und ein Kindle. */
+interface LegacyState {
+  settings?: Partial<Settings>;
+  currentId?: string;
+  currentSince?: string;
+  kindle?: { lastSeen?: string; battery?: number };
+}
+
+export const DEFAULT_GROUP_ID = "standard";
+/** Display-ID für Abrufe ohne `id`, z. B. ältere Kindle-Skripte über /kindle.png */
+export const DEFAULT_DISPLAY_ID = "kindle";
+/** Schutz gegen Müll: Displays melden sich ohne Anmeldung an. */
+export const MAX_DISPLAYS = 50;
+export const MAX_GROUPS = 50;
+const ID_PATTERN = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
+export const ROTATIONS: readonly Rotation[] = [0, 90, 180, 270];
+
+const defaultSettings: Settings = { intervalMinutes: 60, paused: false, showCaption: false, shuffle: false };
 
 export const coversDir = path.join(config.dataDir, "covers");
 const stateFile = path.join(config.dataDir, "state.json");
 
+export function isValidId(id: string): boolean {
+  return ID_PATTERN.test(id);
+}
+
+export function parseRotation(value: unknown): Rotation | undefined {
+  const n = Number(value);
+  return ROTATIONS.includes(n as Rotation) ? (n as Rotation) : undefined;
+}
+
+/** Aus einem Namen eine stabile ID machen, z. B. „Wohnzimmer links“ → wohnzimmer-links */
+function slugify(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24);
+  return slug || "gruppe";
+}
+
+function cleanSettings(raw: Partial<Settings> | undefined): Settings {
+  return { ...defaultSettings, ...raw };
+}
+
 /**
- * Einfacher persistenter Zustand als JSON-Datei. Für eine Handvoll Cover völlig ausreichend.
- * Events: "change" (Cover-Liste, aktuelles Cover oder Einstellungen), "kindle" (Status vom Gerät).
+ * Persistenter Zustand als JSON-Datei. Für eine Handvoll Cover und Displays völlig ausreichend.
+ * Events: "change" (Cover, Gruppen, Displays oder Einstellungen), "display" (Abruf eines Displays, id als Argument).
  */
 class Store extends EventEmitter {
-  private state: State = structuredClone(defaultState);
+  private state: State = { covers: [], groups: [], displays: [] };
   private writeChain: Promise<void> = Promise.resolve();
 
   async load(): Promise<void> {
     await fs.mkdir(coversDir, { recursive: true });
+    let raw: Partial<State> & LegacyState = {};
     try {
-      const raw = JSON.parse(await fs.readFile(stateFile, "utf8")) as Partial<State>;
-      this.state = {
-        ...structuredClone(defaultState),
-        ...raw,
-        settings: { ...defaultState.settings, ...raw.settings },
-        kindle: { ...raw.kindle },
-      };
+      raw = JSON.parse(await fs.readFile(stateFile, "utf8")) as Partial<State> & LegacyState;
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
     }
-    this.ensureCurrent();
+    this.state = migrate(raw);
+    for (const g of this.state.groups) this.ensureCurrent(g);
   }
 
   private persist(): Promise<void> {
@@ -85,14 +155,14 @@ class Store extends EventEmitter {
     this.emit("change");
   }
 
-  private ensureCurrent(): void {
-    const { covers } = this.state;
-    if (covers.length === 0) {
-      this.state.currentId = undefined;
-      this.state.currentSince = undefined;
-    } else if (!covers.some((c) => c.id === this.state.currentId)) {
-      this.state.currentId = covers[0]!.id;
-      this.state.currentSince = new Date().toISOString();
+  private ensureCurrent(group: Group): void {
+    const list = this.groupCovers(group);
+    if (list.length === 0) {
+      group.currentId = undefined;
+      group.currentSince = undefined;
+    } else if (!list.some((c) => c.id === group.currentId)) {
+      group.currentId = list[0]!.id;
+      group.currentSince = new Date().toISOString();
     }
   }
 
@@ -101,41 +171,60 @@ class Store extends EventEmitter {
   get covers(): readonly Cover[] {
     return this.state.covers;
   }
-  get settings(): Readonly<Settings> {
-    return this.state.settings;
+  get groups(): readonly Group[] {
+    return this.state.groups;
   }
-  get kindle(): Readonly<KindleStatus> {
-    return this.state.kindle;
-  }
-  get current(): Cover | undefined {
-    return this.state.covers.find((c) => c.id === this.state.currentId);
-  }
-  get currentSince(): Date | undefined {
-    return this.state.currentSince ? new Date(this.state.currentSince) : undefined;
+  get displays(): readonly Display[] {
+    return this.state.displays;
   }
   getCover(id: string): Cover | undefined {
     return this.state.covers.find((c) => c.id === id);
   }
+  getGroup(id: string): Group | undefined {
+    return this.state.groups.find((g) => g.id === id);
+  }
+  get defaultGroup(): Group {
+    return this.getGroup(DEFAULT_GROUP_ID)!;
+  }
+  getDisplay(id: string): Display | undefined {
+    return this.state.displays.find((d) => d.id === id);
+  }
+  /** Gruppe eines Displays; unbekannte Displays zeigen die Standardgruppe. */
+  groupOf(displayId: string): Group {
+    const display = this.getDisplay(displayId);
+    return (display && this.getGroup(display.groupId)) ?? this.defaultGroup;
+  }
 
-  /** Zeitpunkt des nächsten automatischen Wechsels (oder undefined, wenn pausiert/leer). */
-  get nextChangeAt(): Date | undefined {
-    const since = this.currentSince;
-    if (!since || this.state.settings.paused || this.state.covers.length < 2) return undefined;
-    return new Date(since.getTime() + this.state.settings.intervalMinutes * 60_000);
+  /** Cover einer Gruppe in Bibliotheksreihenfolge */
+  groupCovers(group: Group): Cover[] {
+    if (!group.coverIds) return [...this.state.covers];
+    const ids = new Set(group.coverIds);
+    return this.state.covers.filter((c) => ids.has(c.id));
+  }
+
+  current(group: Group): Cover | undefined {
+    return group.currentId ? this.getCover(group.currentId) : undefined;
+  }
+
+  /** Zeitpunkt des nächsten automatischen Wechsels (oder undefined, wenn pausiert/zu wenige Cover). */
+  nextChangeAt(group: Group): Date | undefined {
+    if (!group.currentSince || group.settings.paused || this.groupCovers(group).length < 2) return undefined;
+    return new Date(new Date(group.currentSince).getTime() + group.settings.intervalMinutes * 60_000);
   }
 
   snapshot() {
     return {
       covers: this.state.covers,
-      currentId: this.state.currentId,
-      currentSince: this.state.currentSince,
-      nextChangeAt: this.nextChangeAt?.toISOString(),
-      settings: this.state.settings,
-      kindle: this.state.kindle,
+      groups: this.state.groups.map((g) => ({
+        ...g,
+        coverCount: this.groupCovers(g).length,
+        nextChangeAt: this.nextChangeAt(g)?.toISOString(),
+      })),
+      displays: this.state.displays,
     };
   }
 
-  // ---- Schreiben ---------------------------------------------------------
+  // ---- Cover -------------------------------------------------------------
 
   async addCover(input: { title: string; author?: string; file: string; id?: string }): Promise<Cover> {
     const cover: Cover = {
@@ -146,7 +235,7 @@ class Store extends EventEmitter {
       addedAt: new Date().toISOString(),
     };
     this.state.covers.push(cover);
-    this.ensureCurrent();
+    for (const g of this.state.groups) this.ensureCurrent(g);
     await this.changed();
     return cover;
   }
@@ -154,8 +243,8 @@ class Store extends EventEmitter {
   async updateCover(id: string, patch: { title?: string; author?: string }): Promise<Cover | undefined> {
     const cover = this.getCover(id);
     if (!cover) return undefined;
-    if (patch.title !== undefined) cover.title = patch.title.trim() || cover.title;
-    if (patch.author !== undefined) cover.author = patch.author.trim() || undefined;
+    if (patch.title !== undefined) cover.title = String(patch.title).trim() || cover.title;
+    if (patch.author !== undefined) cover.author = String(patch.author).trim() || undefined;
     await this.changed();
     return cover;
   }
@@ -163,13 +252,24 @@ class Store extends EventEmitter {
   async removeCover(id: string): Promise<Cover | undefined> {
     const idx = this.state.covers.findIndex((c) => c.id === id);
     if (idx < 0) return undefined;
-    const [removed] = this.state.covers.splice(idx, 1);
-    if (this.state.currentId === id) {
-      const next = this.state.covers[idx % Math.max(this.state.covers.length, 1)];
-      this.state.currentId = next?.id;
-      this.state.currentSince = next ? new Date().toISOString() : undefined;
+    // Gruppen, die das Cover gerade zeigen, rücken auf das folgende Cover ihrer Auswahl
+    const successors = new Map<Group, string | undefined>();
+    for (const g of this.state.groups) {
+      if (g.currentId !== id) continue;
+      const list = this.groupCovers(g);
+      const pos = list.findIndex((c) => c.id === id);
+      const rest = list.filter((c) => c.id !== id);
+      successors.set(g, rest[pos % Math.max(rest.length, 1)]?.id);
     }
-    this.ensureCurrent();
+    const [removed] = this.state.covers.splice(idx, 1);
+    for (const g of this.state.groups) {
+      if (g.coverIds) g.coverIds = g.coverIds.filter((c) => c !== id);
+      if (successors.has(g)) {
+        g.currentId = successors.get(g);
+        g.currentSince = g.currentId ? new Date().toISOString() : undefined;
+      }
+      this.ensureCurrent(g);
+    }
     await this.changed();
     return removed;
   }
@@ -184,32 +284,68 @@ class Store extends EventEmitter {
     return true;
   }
 
-  async setCurrent(id: string): Promise<boolean> {
-    if (!this.getCover(id)) return false;
-    this.state.currentId = id;
-    this.state.currentSince = new Date().toISOString();
+  // ---- Rotation einer Gruppe ---------------------------------------------
+
+  /** Cover in einer Gruppe sofort anzeigen. Das Cover muss zur Gruppe gehören. */
+  async setCurrent(groupId: string, coverId: string): Promise<boolean> {
+    const group = this.getGroup(groupId);
+    if (!group || !this.groupCovers(group).some((c) => c.id === coverId)) return false;
+    group.currentId = coverId;
+    group.currentSince = new Date().toISOString();
     await this.changed();
     return true;
   }
 
-  async step(delta: 1 | -1): Promise<void> {
-    const list = this.state.covers;
+  async step(groupId: string, delta: 1 | -1): Promise<void> {
+    const group = this.getGroup(groupId);
+    if (!group) return;
+    const list = this.groupCovers(group);
     if (list.length === 0) return;
-    const idx = Math.max(0, list.findIndex((c) => c.id === this.state.currentId));
+    const idx = Math.max(0, list.findIndex((c) => c.id === group.currentId));
     let nextIdx: number;
-    if (this.state.settings.shuffle && delta === 1 && list.length > 1) {
+    if (group.settings.shuffle && delta === 1 && list.length > 1) {
       do nextIdx = Math.floor(Math.random() * list.length);
       while (nextIdx === idx);
     } else {
       nextIdx = (idx + delta + list.length) % list.length;
     }
-    this.state.currentId = list[nextIdx]!.id;
-    this.state.currentSince = new Date().toISOString();
+    group.currentId = list[nextIdx]!.id;
+    group.currentSince = new Date().toISOString();
     await this.changed();
   }
 
-  async updateSettings(patch: Partial<Settings>): Promise<Settings> {
-    const s = this.state.settings;
+  // ---- Gruppen -----------------------------------------------------------
+
+  async createGroup(name: string): Promise<Group | undefined> {
+    if (this.state.groups.length >= MAX_GROUPS) return undefined;
+    const clean = String(name ?? "").trim().slice(0, 60) || "Neue Gruppe";
+    const base = slugify(clean);
+    let id = base;
+    for (let n = 2; this.getGroup(id) || id === DEFAULT_GROUP_ID; n++) id = `${base}-${n}`;
+    const group: Group = { id, name: clean, coverIds: null, settings: { ...defaultSettings } };
+    this.ensureCurrent(group);
+    this.state.groups.push(group);
+    await this.changed();
+    return group;
+  }
+
+  async updateGroup(
+    id: string,
+    patch: Partial<Settings> & { name?: string; coverIds?: string[] | null },
+  ): Promise<Group | undefined> {
+    const group = this.getGroup(id);
+    if (!group) return undefined;
+    const s = group.settings;
+    if (patch.name !== undefined) group.name = String(patch.name).trim().slice(0, 60) || group.name;
+    if (patch.coverIds !== undefined) {
+      if (patch.coverIds === null) {
+        group.coverIds = null;
+      } else if (Array.isArray(patch.coverIds)) {
+        const wanted = new Set(patch.coverIds.map(String));
+        group.coverIds = this.state.covers.filter((c) => wanted.has(c.id)).map((c) => c.id);
+      }
+      this.ensureCurrent(group);
+    }
     if (patch.intervalMinutes !== undefined) {
       const n = Math.round(Number(patch.intervalMinutes));
       if (Number.isFinite(n)) s.intervalMinutes = Math.min(Math.max(n, 1), 7 * 24 * 60);
@@ -218,19 +354,147 @@ class Store extends EventEmitter {
       const wasPaused = s.paused;
       s.paused = Boolean(patch.paused);
       // Beim Fortsetzen das Intervall neu starten, statt sofort umzuschalten
-      if (wasPaused && !s.paused) this.state.currentSince = new Date().toISOString();
+      if (wasPaused && !s.paused && group.currentId) group.currentSince = new Date().toISOString();
     }
     if (patch.showCaption !== undefined) s.showCaption = Boolean(patch.showCaption);
     if (patch.shuffle !== undefined) s.shuffle = Boolean(patch.shuffle);
     await this.changed();
-    return s;
+    return group;
   }
 
-  async reportKindle(status: KindleStatus): Promise<void> {
-    this.state.kindle = { ...this.state.kindle, ...status };
-    await this.persist();
-    this.emit("kindle");
+  /** Gruppe löschen; ihre Displays wechseln in die Standardgruppe. Die Standardgruppe bleibt immer. */
+  async deleteGroup(id: string): Promise<boolean> {
+    if (id === DEFAULT_GROUP_ID) return false;
+    const idx = this.state.groups.findIndex((g) => g.id === id);
+    if (idx < 0) return false;
+    this.state.groups.splice(idx, 1);
+    for (const d of this.state.displays) if (d.groupId === id) d.groupId = DEFAULT_GROUP_ID;
+    await this.changed();
+    return true;
   }
+
+  // ---- Displays ----------------------------------------------------------
+
+  /**
+   * Abruf eines Displays vermerken. Unbekannte Displays werden angelegt (Standardgruppe).
+   * Gibt das Display zurück, oder undefined bei ungültiger ID bzw. erreichter Höchstzahl.
+   */
+  async reportDisplay(id: string, report: DisplayReport): Promise<Display | undefined> {
+    let display = this.getDisplay(id);
+    let created = false;
+    if (!display) {
+      if (!isValidId(id) || this.state.displays.length >= MAX_DISPLAYS) return undefined;
+      display = {
+        id,
+        name: id === DEFAULT_DISPLAY_ID ? "Kindle" : id,
+        groupId: DEFAULT_GROUP_ID,
+        rotation: "device",
+      };
+      this.state.displays.push(display);
+      created = true;
+    }
+    display.lastSeen = new Date().toISOString();
+    if (report.battery !== undefined) display.battery = report.battery;
+    if (report.width !== undefined && report.height !== undefined) {
+      display.width = report.width;
+      display.height = report.height;
+    }
+    if (report.rotation !== undefined) display.reportedRotation = report.rotation;
+    if (created) {
+      await this.changed();
+    } else {
+      await this.persist();
+    }
+    this.emit("display", id);
+    return display;
+  }
+
+  async updateDisplay(
+    id: string,
+    patch: { name?: string; groupId?: string; rotation?: RotationSetting | string | number; width?: number | null; height?: number | null },
+  ): Promise<Display | undefined> {
+    const display = this.getDisplay(id);
+    if (!display) return undefined;
+    if (patch.name !== undefined) display.name = String(patch.name).trim().slice(0, 60) || display.name;
+    if (patch.groupId !== undefined && this.getGroup(String(patch.groupId))) display.groupId = String(patch.groupId);
+    if (patch.rotation !== undefined) {
+      const r = patch.rotation === "device" ? "device" : parseRotation(patch.rotation);
+      if (r !== undefined) display.rotation = r;
+    }
+    if (patch.width === null || patch.height === null) {
+      display.width = undefined;
+      display.height = undefined;
+    } else if (patch.width !== undefined && patch.height !== undefined) {
+      const w = clampSize(patch.width);
+      const h = clampSize(patch.height);
+      if (w && h) {
+        display.width = w;
+        display.height = h;
+      }
+    }
+    await this.changed();
+    return display;
+  }
+
+  async deleteDisplay(id: string): Promise<boolean> {
+    const idx = this.state.displays.findIndex((d) => d.id === id);
+    if (idx < 0) return false;
+    this.state.displays.splice(idx, 1);
+    await this.changed();
+    return true;
+  }
+}
+
+/** Zulässige Displaygröße in Pixeln; schützt den offenen Bild-Endpunkt vor Riesen-Renderings. */
+export function clampSize(value: unknown): number | undefined {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) && n >= 64 && n <= 4096 ? n : undefined;
+}
+
+/** state.json einlesen, fehlende Felder auffüllen, alten Aufbau (eine Rotation, ein Kindle) übernehmen. */
+function migrate(raw: Partial<State> & LegacyState): State {
+  const covers = Array.isArray(raw.covers) ? raw.covers : [];
+
+  let groups: Group[];
+  if (Array.isArray(raw.groups)) {
+    groups = raw.groups.map((g) => ({
+      ...g,
+      name: g.name || g.id,
+      coverIds: Array.isArray(g.coverIds) ? g.coverIds : null,
+      settings: cleanSettings(g.settings),
+    }));
+  } else {
+    // Alter Aufbau: Einstellungen und aktuelles Cover werden zur Standardgruppe
+    groups = [
+      {
+        id: DEFAULT_GROUP_ID,
+        name: "Standard",
+        coverIds: null,
+        settings: cleanSettings(raw.settings),
+        currentId: raw.currentId,
+        currentSince: raw.currentSince,
+      },
+    ];
+  }
+  if (!groups.some((g) => g.id === DEFAULT_GROUP_ID)) {
+    groups.unshift({ id: DEFAULT_GROUP_ID, name: "Standard", coverIds: null, settings: { ...defaultSettings } });
+  }
+
+  let displays: Display[];
+  if (Array.isArray(raw.displays)) {
+    displays = raw.displays.map((d) => ({ ...d, rotation: d.rotation ?? "device" }));
+  } else if (raw.kindle?.lastSeen || raw.kindle?.battery !== undefined) {
+    // Alter Aufbau: der eine Kindle wird zum Display "kindle"
+    displays = [
+      { id: DEFAULT_DISPLAY_ID, name: "Kindle", groupId: DEFAULT_GROUP_ID, rotation: "device", ...raw.kindle },
+    ];
+  } else {
+    displays = [];
+  }
+  const groupIds = new Set(groups.map((g) => g.id));
+  for (const d of displays) if (!groupIds.has(d.groupId)) d.groupId = DEFAULT_GROUP_ID;
+
+  return { covers, groups, displays };
 }
 
 export const store = new Store();

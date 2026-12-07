@@ -1,6 +1,6 @@
 # Sicherheit
 
-Regalblick ist für das Heimnetz gedacht. Die Web-Oberfläche lässt sich mit `ADMIN_PASSWORD` schützen; `/kindle.png` und `/kindle/sleep` bleiben bewusst offen, damit der Kindle nur `curl` braucht. Den Server deshalb nicht ungeschützt ins Internet stellen.
+Regalblick ist für das Heimnetz gedacht. Die Web-Oberfläche lässt sich mit `ADMIN_PASSWORD` schützen; die Bild-Endpunkte für Displays (`/display/…`, `/kindle.png`, `/group/…/preview.png`) bleiben bewusst offen, damit Displays nur `curl` brauchen. Unbekannte Display-IDs melden sich dort selbst an (höchstens 50). Den Server deshalb nicht ungeschützt ins Internet stellen.
 
 ## Melden
 

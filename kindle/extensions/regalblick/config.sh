@@ -6,6 +6,16 @@
 # Adresse des Regalblick-Servers im Heimnetz (ohne Slash am Ende)
 SERVER_URL="http://192.168.1.10:8080"
 
+# Name dieses Kindles beim Server (a–z, 0–9, - und _). Jeder Kindle braucht eine eigene ID.
+# Gruppe und Drehung stellst du danach in der Web-Oberfläche (oder in Home Assistant) ein,
+# nicht hier: Der Server entscheidet anhand dieser ID, welches Bild der Kindle bekommt.
+DISPLAY_ID="kindle"
+
+# Displaygröße in Pixeln (Hochformat). Leer = automatisch über eips erkennen,
+# klappt das nicht, gilt die zuletzt gemeldete Größe bzw. DISPLAY_WIDTH/HEIGHT des Servers.
+WIDTH=""
+HEIGHT=""
+
 # battery  = Kindle schläft zwischen den Abrufen (Akku hält Wochen, Änderungen aus HA erscheinen erst beim nächsten Aufwachen)
 # plugged  = Kindle bleibt wach und fragt alle POLL_SECONDS nach (für Dauerstrom, Änderungen fast sofort sichtbar)
 MODE="battery"
