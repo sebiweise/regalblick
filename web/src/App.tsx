@@ -49,7 +49,7 @@ export function App() {
             <DisplaysPanel state={state} act={act} />
           </div>
           <div className="grid min-w-0 content-start gap-5">
-            <AddCover submit={submit} act={act} />
+            <AddCover submit={submit} act={act} state={state} />
             <CoverList state={state} group={group} act={act} />
           </div>
         </main>
