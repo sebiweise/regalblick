@@ -64,7 +64,7 @@ if (befehl === "vorbereiten") {
   if (!changelog.includes(UNVEROEFFENTLICHT)) fehler(`CHANGELOG.md: Überschrift „${UNVEROEFFENTLICHT}“ fehlt.`);
   writeFileSync(changelogPfad, changelog.replace(UNVEROEFFENTLICHT, `${UNVEROEFFENTLICHT}\n\n## [${neu}] - ${datum}`));
   writeFileSync(packagePfad, paket.replace(`"version": "${version}"`, `"version": "${neu}"`));
-  // Version der KUAL-Erweiterung mitziehen
+  // Version der Kindle-Erweiterung mitziehen
   const kindle = readFileSync(kindlePfad, "utf8");
   writeFileSync(kindlePfad, kindle.replace(/<version>[^<]*<\/version>/, `<version>${neu}</version>`));
   // Home-Assistant-App: Version und Tag des Images, auf dem sie aufbaut

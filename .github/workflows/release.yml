@@ -63,14 +63,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Kindle-Erweiterung so verpacken, dass der Inhalt direkt in /mnt/us/ passt.
-          (cd kindle && zip -qr "../regalblick-kindle-${VERSION}.zip" extensions)
+          (cd kindle && zip -qr "../regalblick-kindle-${VERSION}.zip" extensions documents)
           {
             node scripts/release.mjs notizen "$VERSION"
             echo
             echo "## Installation"
             echo
             echo "- Server: \`docker run -p 8080:8080 -v ./data:/data ghcr.io/${GITHUB_REPOSITORY,,}:${VERSION}\`"
-            echo "- Kindle: \`regalblick-kindle-${VERSION}.zip\` in das Hauptverzeichnis des Kindle entpacken, \`config.sh\` anpassen, in KUAL starten."
+            echo "- Kindle: \`regalblick-kindle-${VERSION}.zip\` in das Hauptverzeichnis des Kindle entpacken, \`extensions/regalblick/config.sh\` anpassen, in der Bibliothek auf „Regalblick“ tippen."
           } > notizen.md
           gh release create "v${VERSION}" "regalblick-kindle-${VERSION}.zip" \
             --target "$GITHUB_SHA" --title "Regalblick ${VERSION}" --notes-file notizen.md

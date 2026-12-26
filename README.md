@@ -187,19 +187,27 @@ automation:
 
 ## Kindle einrichten
 
-Voraussetzung: ein [gejailbreakter Kindle](https://kindlemodding.org) mit KUAL. Welche Jailbreak-Methode passt, hängt von der Firmware-Version ab.
+Voraussetzung: ein [gejailbreakter Kindle](https://kindlemodding.org). Welche Jailbreak-Methode passt, hängt von Modell und Firmware ab; das sagt der [Assistent von KindleModding](https://kindlemodding.org/jailbreak-wizard.html). Vor dem Jailbreak im Flugmodus [den Speicher füllen](https://kindlemodding.org/jailbreaking/prevent-auto-update/), erst dann ins WLAN: Ein automatisches Update kann den Jailbreak unmöglich machen.
 
-1. `regalblick-kindle-X.Y.Z.zip` aus dem [neuesten Release](https://github.com/sebiweise/regalblick/releases/latest) in das Hauptverzeichnis des Kindle entpacken (per USB), sodass `extensions/regalblick/` entsteht. Alternativ den Ordner `kindle/extensions/regalblick` aus dem Repository kopieren.
-2. In `config.sh` die `SERVER_URL` setzen, bei mehreren Kindles je eine eigene `DISPLAY_ID`. Gruppe und Drehung (z. B. 90° bei quer stehendem Kindle) stellst du danach in der Web-Oberfläche unter **Displays** ein; am Kindle ändert sich dafür nichts. Die Displaygröße erkennt das Skript über `eips -i`; klappt das nicht, `WIDTH`/`HEIGHT` setzen. Dann den Modus wählen:
+1. `regalblick-kindle-X.Y.Z.zip` aus dem [neuesten Release](https://github.com/sebiweise/regalblick/releases/latest) in das Hauptverzeichnis des Kindle entpacken (per USB), sodass `extensions/regalblick/` und `documents/regalblick.sh` entstehen. Alternativ den Inhalt von `kindle/` aus dem Repository kopieren.
+2. In `extensions/regalblick/config.sh` die `SERVER_URL` setzen (`http://` oder `https://`; die Adresse muss `/display/<id>/image.png` ohne Anmeldung liefern, bei einem Reverse Proxy mit Login also diese Pfade ausnehmen). Die Datei braucht LF-Zeilenenden. Bei mehreren Kindles je eine eigene `DISPLAY_ID`. Gruppe und Drehung (z. B. 90° bei quer stehendem Kindle) stellst du danach in der Web-Oberfläche unter **Displays** ein; am Kindle ändert sich dafür nichts. Die Displaygröße erkennt das Skript über `eips -i`; klappt das nicht, `WIDTH`/`HEIGHT` setzen. Dann den Modus wählen:
    - `battery`: Kindle schläft zwischen den Abrufen und wacht zum nächsten geplanten Wechsel seiner Gruppe auf (`/display/<id>/sleep`), begrenzt durch `MIN_SLEEP`/`MAX_SLEEP`.
    - `plugged`: Kindle bleibt wach und fragt alle `POLL_SECONDS` nach.
-3. KUAL öffnen → **Regalblick → Starten**.
+3. Kindle auswerfen, WLAN einschalten und in der Bibliothek auf **Regalblick** tippen. Der Eintrag ist ein [Scriptlet](https://kindlemodding.org/kindle-dev/scriptlets.html). Auf älteren Kindles mit KUAL geht auch KUAL → **Regalblick → Starten**; auf aktueller Firmware [funktioniert KUAL nicht mehr](https://kindlemodding.org/jailbreaking/whats-next/installing-homebrew.html).
+
+Am besten zuerst mit `MODE="plugged"` am Netzteil testen und erst danach auf `battery` umstellen.
 
 Das Skript stoppt die Kindle-Oberfläche, damit sie nicht über das Bild zeichnet. **Zum Beenden** den Kindle neu starten (Power-Taste ca. 40 Sekunden halten). Regalblick startet nicht automatisch mit, danach ist der Kindle wieder ganz normal nutzbar.
 
 Ein Log liegt unter `/mnt/us/extensions/regalblick/regalblick.log`.
 
-> ⚠️ Das Kindle-Skript nutzt Standardwerkzeuge der Kindle-Firmware (`eips`, `lipc-*`, `rtcwake`, `curl`). Diese unterscheiden sich je nach Modell und Firmware leicht. Es ist bisher nicht auf einem echten Gerät getestet – Rückmeldungen und PRs sind willkommen. Falls der Kindle nicht aus dem Schlaf aufwacht, `RTC_DEVICE="/dev/rtc0"` probieren oder zunächst `MODE="plugged"` nutzen.
+> ⚠️ Das Kindle-Skript nutzt Standardwerkzeuge der Kindle-Firmware (`eips`, `lipc-*`, `curl`) und den Wecker des Kernels (`/sys/class/rtc`). Diese unterscheiden sich je nach Modell und Firmware leicht. Rückmeldungen zu weiteren Modellen und PRs sind willkommen. Falls der Kindle nicht aus dem Schlaf aufwacht, in `config.sh` eine andere Uhr probieren (`RTC_DEVICE="/dev/rtc1"`) oder zunächst `MODE="plugged"` nutzen.
+
+Auf echten Geräten getestet:
+
+| Modell | Firmware | Jailbreak | Start | `plugged` | `battery` |
+|---|---|---|---|---|---|
+| Paperwhite (11. Gen.) | 5.19.2 | [SpiderCat](https://kindlemodding.org/jailbreaking/SpiderCat/) | Scriptlet | Cover wird angezeigt (Server über HTTPS, Let's Encrypt) | schläft und wacht zum Coverwechsel auf; Akkulaufzeit noch nicht gemessen |
 
 ## API
 
