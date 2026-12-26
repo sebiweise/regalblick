@@ -27,7 +27,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 Wer `src/db/schema.ts` ändert, erzeugt die Migration mit `pnpm db:generate` und committet sie aus `drizzle/` mit.
 
-Kindle-Skripte zusätzlich mit `shellcheck -s sh kindle/extensions/regalblick/bin/*.sh` prüfen und, wenn möglich, auf einem echten Gerät testen.
+Kindle-Skripte zusätzlich mit `shellcheck -s sh kindle/extensions/regalblick/bin/*.sh kindle/extensions/regalblick/config.sh kindle/documents/*.sh` prüfen und, wenn möglich, auf einem echten Gerät testen.
 
 ## Pull Requests
 

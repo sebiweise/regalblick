@@ -61,7 +61,7 @@ jobs:
 
       # Der Kindle hat nur eine BusyBox-Shell: POSIX sh, keine Bash-Erweiterungen.
       - name: ShellCheck
-        run: shellcheck -s sh kindle/extensions/regalblick/bin/*.sh kindle/extensions/regalblick/config.sh
+        run: shellcheck -s sh kindle/extensions/regalblick/bin/*.sh kindle/extensions/regalblick/config.sh kindle/documents/*.sh
 
       - name: Zeilenenden
         run: |

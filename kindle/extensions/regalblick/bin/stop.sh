@@ -1,6 +1,6 @@
 #!/bin/sh
 # Beendet Regalblick und startet die normale Kindle-Oberfläche wieder.
-# Hinweis: Läuft Regalblick, ist KUAL nicht erreichbar. Dann den Kindle neu starten
+# Hinweis: Läuft Regalblick, ist die Kindle-Oberfläche (und KUAL) nicht erreichbar. Dann den Kindle neu starten
 # (Power-Taste ca. 40 Sekunden halten) – Regalblick startet nicht automatisch.
 PIDFILE="/tmp/regalblick.pid"
 [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null
