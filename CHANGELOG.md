@@ -17,7 +17,11 @@ Regeln für diese Datei:
 
 ### Geändert
 
-- Anleitung für den Kindle überarbeitet: Schutz vor Updates vor dem Jailbreak, Start über das Scriptlet, Server hinter einem Reverse Proxy und eine Liste getesteter Modelle (Paperwhite 11. Gen. mit Firmware 5.19.2 im Modus `plugged`).
+- Anleitung für den Kindle überarbeitet: Schutz vor Updates vor dem Jailbreak, Start über das Scriptlet, Server hinter einem Reverse Proxy und eine Liste getesteter Modelle (Paperwhite 11. Gen. mit Firmware 5.19.2, Modi `plugged` und `battery`).
+
+### Behoben
+
+- Kindle im Akku-Modus: Auf dem Paperwhite (11. Gen.) schlief der Kindle nicht ein und fragte den Server alle paar Sekunden. Das Skript findet die Uhr zum Aufwecken jetzt selbst und schaltet das WLAN vor dem Schlafen aus. Klappt der Schlaf trotzdem nicht, wartet es `MIN_SLEEP` Sekunden und schreibt den Grund ins Log.
 
 ## [0.3.0] - 2026-12-07
 

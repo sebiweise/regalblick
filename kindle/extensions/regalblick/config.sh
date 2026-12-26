@@ -34,5 +34,6 @@ FULL_REFRESH_EVERY=6
 # Frontlicht ausschalten (1) oder unverändert lassen (0)
 FRONTLIGHT_OFF=1
 
-# RTC-Gerät für das Aufwecken aus dem Schlaf. Auf den meisten neueren Kindles /dev/rtc1, sonst /dev/rtc0 probieren.
-RTC_DEVICE="/dev/rtc1"
+# Uhr für das Aufwecken aus dem Schlaf. Leer = automatisch (erste gefundene, z. B. rtc0 beim Paperwhite 11. Gen.).
+# Nur setzen, wenn der Kindle nicht aufwacht und es mehrere gibt, z. B. "/dev/rtc1".
+RTC_DEVICE=""

@@ -201,13 +201,13 @@ Das Skript stoppt die Kindle-Oberfläche, damit sie nicht über das Bild zeichne
 
 Ein Log liegt unter `/mnt/us/extensions/regalblick/regalblick.log`.
 
-> ⚠️ Das Kindle-Skript nutzt Standardwerkzeuge der Kindle-Firmware (`eips`, `lipc-*`, `rtcwake`, `curl`). Diese unterscheiden sich je nach Modell und Firmware leicht. Rückmeldungen zu weiteren Modellen und PRs sind willkommen. Falls der Kindle nicht aus dem Schlaf aufwacht, `RTC_DEVICE="/dev/rtc0"` probieren oder zunächst `MODE="plugged"` nutzen.
+> ⚠️ Das Kindle-Skript nutzt Standardwerkzeuge der Kindle-Firmware (`eips`, `lipc-*`, `curl`) und den Wecker des Kernels (`/sys/class/rtc`). Diese unterscheiden sich je nach Modell und Firmware leicht. Rückmeldungen zu weiteren Modellen und PRs sind willkommen. Falls der Kindle nicht aus dem Schlaf aufwacht, in `config.sh` eine andere Uhr probieren (`RTC_DEVICE="/dev/rtc1"`) oder zunächst `MODE="plugged"` nutzen.
 
 Auf echten Geräten getestet:
 
 | Modell | Firmware | Jailbreak | Start | `plugged` | `battery` |
 |---|---|---|---|---|---|
-| Paperwhite (11. Gen.) | 5.19.2 | [SpiderCat](https://kindlemodding.org/jailbreaking/SpiderCat/) | Scriptlet | Cover wird angezeigt (Server über HTTPS, Let's Encrypt) | noch nicht getestet |
+| Paperwhite (11. Gen.) | 5.19.2 | [SpiderCat](https://kindlemodding.org/jailbreaking/SpiderCat/) | Scriptlet | Cover wird angezeigt (Server über HTTPS, Let's Encrypt) | schläft und wacht zum Coverwechsel auf; Akkulaufzeit noch nicht gemessen |
 
 ## API
 

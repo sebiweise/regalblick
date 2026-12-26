@@ -74,6 +74,7 @@ fetch_and_draw() {
     eips -c
   fi
   eips -f -g "$IMG"
+  sleep 5 # dem E-Ink-Display Zeit zum Zeichnen geben, bevor der Kindle schlafen geht
   log "Neues Bild angezeigt (Akku ${bat}%)"
 }
 
@@ -86,14 +87,48 @@ sleep_seconds() {
   echo "$s"
 }
 
+# Verzeichnis der Uhr mit Wecker: RTC_DEVICE, wenn es sie gibt, sonst die erste gefundene
+rtc_path() {
+  for r in "/sys/class/rtc/$(basename "${RTC_DEVICE:-auto}")" /sys/class/rtc/rtc*; do
+    if [ -e "$r/wakealarm" ]; then
+      echo "$r"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Wecker stellen und in den Suspend-to-RAM gehen
 suspend_for() {
-  log "Schlafe ${1}s"
-  # Wecker stellen und in den Suspend-to-RAM gehen
-  rtcwake -d "$RTC_DEVICE" -m no -s "$1" >/dev/null 2>&1 \
-    || echo "+$1" > "/sys/class/rtc/$(basename "$RTC_DEVICE")/wakealarm"
-  echo mem > /sys/power/state
-  # Nach dem Aufwachen kurz warten, bis das System wieder bereit ist
-  sleep 2
+  rtc="$(rtc_path)"
+  # Ein schon gestellter Wecker muss erst gelöscht werden, sonst lehnt der Kernel den neuen ab
+  if [ -z "$rtc" ] || ! { echo 0 > "$rtc/wakealarm" && echo "+$1" > "$rtc/wakealarm"; } 2>/dev/null; then
+    # Ohne Wecker nicht schlafen, der Kindle würde nicht mehr aufwachen
+    log "Wecker lässt sich nicht stellen (${rtc:-keine Uhr gefunden}), warte wach ${MIN_SLEEP}s"
+    sleep "$MIN_SLEEP"
+    return 1
+  fi
+  log "Schlafe ${1}s ($(basename "$rtc"))"
+  # Aktives WLAN hält den Kindle wach (Kernel: "active wakeup source: WLAN timeout")
+  lipc-set-prop com.lab126.cmd wirelessEnable 0 2>/dev/null
+  try=1
+  while [ $try -le 5 ]; do
+    sleep 5
+    before="$(date +%s)"
+    err="$( (echo mem > /sys/power/state) 2>&1)"
+    slept=$(($(date +%s) - before))
+    if [ "$slept" -ge 10 ]; then
+      log "Aufgewacht nach ${slept}s"
+      sleep 2 # warten, bis das System wieder bereit ist
+      return 0
+    fi
+    try=$((try + 1))
+  done
+  # Wach warten, sonst fragt die Schleife den Server alle paar Sekunden und leert den Akku
+  echo 0 > "$rtc/wakealarm" 2>/dev/null
+  log "Schlafmodus nicht möglich, warte wach ${MIN_SLEEP}s (${err:-keine Fehlermeldung})"
+  sleep "$MIN_SLEEP"
+  return 1
 }
 
 DISPLAY_ID="${DISPLAY_ID:-kindle}"
@@ -107,7 +142,10 @@ sleep 2
 [ "$FRONTLIGHT_OFF" = "1" ] && lipc-set-prop com.lab126.powerd flIntensity 0 2>/dev/null
 
 while true; do
-  wifi_up && fetch_and_draw
+  if wifi_up; then
+    # Direkt nach dem Verbinden klappt der erste Abruf nicht immer
+    fetch_and_draw || { sleep 5; fetch_and_draw; }
+  fi
   if [ "$MODE" = "plugged" ]; then
     sleep "$POLL_SECONDS"
   else
