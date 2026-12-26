@@ -29,12 +29,12 @@ function DisplayItem({ d, state, act }: Props & { d: Display }) {
   const rotationInfo = d.rotation === "device" ? `vom Gerät (${d.reportedRotation ?? 0}°)` : `${d.rotation}° fest`;
 
   return (
-    <li className="grid gap-3 border-t pt-4 first:border-t-0 first:pt-0">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
+    <li className="grid grid-cols-1 gap-3 border-t pt-4 first:border-t-0 first:pt-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 pt-1 pointer-coarse:pt-2.5">
           <span className="font-semibold">{d.name}</span> <span className="text-sm text-muted-foreground">{d.id}</span>
         </div>
-        <div className="flex gap-1">
+        <div className="flex shrink-0 gap-1">
           <Button variant="ghost" size="icon-sm" onClick={rename} title="Umbenennen" aria-label={`${d.name} umbenennen`}>
             <Pencil />
           </Button>
@@ -43,7 +43,7 @@ function DisplayItem({ d, state, act }: Props & { d: Display }) {
           </Button>
         </div>
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Zuletzt</dt>
         <dd>{fmtTime(d.lastSeen)}</dd>
         <dt className="text-muted-foreground">Akku</dt>
@@ -53,9 +53,9 @@ function DisplayItem({ d, state, act }: Props & { d: Display }) {
         <dt className="text-muted-foreground">Drehung</dt>
         <dd>{rotationInfo}</dd>
       </dl>
-      <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_8rem_auto]">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <Select value={d.groupId} onValueChange={(groupId) => patch({ groupId }, "Gruppe geändert.")}>
-          <SelectTrigger aria-label={`Gruppe von ${d.name}`}>
+          <SelectTrigger aria-label={`Gruppe von ${d.name}`} className="col-span-2">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -70,7 +70,7 @@ function DisplayItem({ d, state, act }: Props & { d: Display }) {
           value={String(d.rotation)}
           onValueChange={(v) => patch({ rotation: v === "device" ? "device" : Number(v) }, "Drehung geändert.")}
         >
-          <SelectTrigger aria-label={`Drehung von ${d.name}`} className="max-sm:order-3 max-sm:col-span-2">
+          <SelectTrigger aria-label={`Drehung von ${d.name}`}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -98,7 +98,7 @@ export function DisplaysPanel({ state, act }: Props) {
     <Card>
       <CardTitle>Displays</CardTitle>
       {state.displays.length ? (
-        <ul id="displays" data-poll-guard className="grid gap-4">
+        <ul id="displays" data-poll-guard className="grid grid-cols-1 gap-4">
           {state.displays.map((d) => (
             <DisplayItem key={d.id} d={d} state={state} act={act} />
           ))}
@@ -108,7 +108,7 @@ export function DisplaysPanel({ state, act }: Props) {
       )}
       <details className="text-sm">
         <summary className="cursor-pointer text-muted-foreground">Neues Display verbinden</summary>
-        <div className="mt-3 grid gap-2 text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:text-xs [&_code]:break-all [&_code]:text-foreground">
+        <div className="mt-3 grid grid-cols-1 gap-2 text-muted-foreground [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_code]:text-xs [&_code]:break-all [&_code]:text-foreground">
           <p>Ein Display meldet sich beim ersten Abruf selbst an und landet in der Gruppe „Standard“. Die ID wählst du frei (a–z, 0–9, - und _).</p>
           <p><b>Kindle:</b> in <code>config.sh</code> <code>DISPLAY_ID</code> setzen.</p>
           <p><b>Tablet, Smartphone, Browser:</b> <code>{base}/display/&lt;id&gt;</code></p>

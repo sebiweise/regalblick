@@ -40,11 +40,11 @@ export function App() {
 
   return (
     <>
-      <header className="mx-auto w-full max-w-[1100px] px-5 pt-5 pb-2">
+      <header className="mx-auto w-full max-w-[1100px] px-4 pt-5 pb-2 sm:px-5">
         <h1 className="font-serif text-[26px] leading-tight font-semibold">Regalblick</h1>
       </header>
       {!state || !group ? (
-        <p className="mx-auto w-full max-w-[1100px] px-5 py-10 text-muted-foreground">{error ?? "Lädt …"}</p>
+        <p className="mx-auto w-full max-w-[1100px] px-4 py-10 sm:px-5 text-muted-foreground">{error ?? "Lädt …"}</p>
       ) : state.migration?.pending || migrated ? (
         <main className="mx-auto w-full max-w-[1100px] px-4 pt-3 pb-10 sm:px-5">
           <MigrationPage
@@ -58,13 +58,13 @@ export function App() {
           />
         </main>
       ) : (
-        <main className="mx-auto grid w-full max-w-[1100px] grid-cols-1 gap-5 px-4 pt-3 pb-10 sm:px-5 md:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="grid min-w-0 content-start gap-5">
+        <main className="mx-auto grid w-full max-w-[1100px] grid-cols-1 gap-5 px-4 pt-3 pb-10 sm:px-5 md:grid-cols-[300px_minmax(0,1fr)] lg:grid-cols-[360px_minmax(0,1fr)]">
+          <div className="grid min-w-0 grid-cols-1 content-start gap-5">
             <GroupPanel state={state} group={group} onSelect={selectGroup} act={act} />
             <GroupSettings state={state} group={group} act={act} />
             <DisplaysPanel state={state} act={act} />
           </div>
-          <div className="grid min-w-0 content-start gap-5">
+          <div className="grid min-w-0 grid-cols-1 content-start gap-5">
             <AddCover submit={submit} act={act} state={state} />
             <CoverList state={state} group={group} act={act} />
           </div>

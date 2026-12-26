@@ -8,14 +8,14 @@ function Field({ className, ...props }: React.ComponentProps<"div">) {
     <div
       role="group"
       data-slot="field"
-      className={cn("group/field grid gap-2", className)}
+      className={cn("group/field grid grid-cols-1 gap-2", className)}
       {...props}
     />
   );
 }
 
 function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="field-group" className={cn("grid gap-4", className)} {...props} />;
+  return <div data-slot="field-group" className={cn("grid grid-cols-1 gap-4", className)} {...props} />;
 }
 
 function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>) {

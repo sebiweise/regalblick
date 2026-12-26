@@ -87,6 +87,8 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    /* Lange Wörter (Titel, Namen, Adressen) umbrechen, statt Karten und Spalten aufzudrücken */
+    overflow-wrap: anywhere;
   }
   /* Spalte über die ganze Höhe, damit die Fußzeile auch bei wenig Inhalt unten steht */
   #root {

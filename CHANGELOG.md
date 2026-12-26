@@ -11,6 +11,10 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- Web-Oberfläche: Lange Titel und Namen drücken Karten und Spalten nicht mehr auf, dadurch überlappt nichts mehr. Auf dem Smartphone und auf schmalen Tablets stehen zwei Cover nebeneinander, die Schilder „Aktuell“ und „Gerade gelesen“ verdecken sich nicht mehr, lange Gruppennamen werden im Auswahlfeld gekürzt, und Dialoge lassen sich auf niedrigen Bildschirmen scrollen.
+
 ## [0.4.0] - 2026-12-26
 
 ### Neu

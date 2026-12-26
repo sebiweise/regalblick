@@ -95,13 +95,16 @@ function CoverCard({ cover: c, index, state, group: g, act, filtered }: Props & 
   );
 
   return (
-    <li className={cn("relative grid content-start gap-2 rounded-lg border bg-background p-2", isCurrent && "outline-2 outline-offset-1 outline-primary")}>
-      {isCurrent && <Badge className="absolute top-3 left-3 z-10">Aktuell</Badge>}
-      {c.kind !== "cover" && (
-        <Badge variant="secondary" className="absolute top-3 right-3 z-10">
-          {KIND_LABELS[c.kind]}
-        </Badge>
-      )}
+    <li className={cn("relative grid grid-cols-1 content-start gap-2 rounded-lg border bg-background p-2", isCurrent && "outline-2 outline-offset-1 outline-primary")}>
+      {/* Gemeinsame Zeile: Auf schmalen Karten rutscht das zweite Schild nach unten, statt das erste zu überdecken. */}
+      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap gap-1">
+        {isCurrent && <Badge>Aktuell</Badge>}
+        {c.kind !== "cover" && (
+          <Badge variant="secondary" className="ml-auto">
+            {KIND_LABELS[c.kind]}
+          </Badge>
+        )}
+      </div>
       {member ? (
         // Ein Knopf statt eines klickbaren Bildes, damit es auch per Tastatur und Screenreader geht.
         <button
@@ -118,9 +121,9 @@ function CoverCard({ cover: c, index, state, group: g, act, filtered }: Props & 
       )}
       <div className="min-w-0 px-0.5">
         {c.kind === "quote" ? (
-          <div className="line-clamp-3 font-serif text-sm leading-snug break-words">„{c.text}“</div>
+          <div className="line-clamp-3 font-serif text-sm leading-snug">„{c.text}“</div>
         ) : (
-          <div className="text-sm leading-snug font-semibold break-words">
+          <div className="text-sm leading-snug font-semibold">
             {c.kind === "reading" ? (book?.title ?? "Buch fehlt") : c.title || <span className="font-normal text-muted-foreground">Ohne Beschriftung</span>}
           </div>
         )}
@@ -135,33 +138,36 @@ function CoverCard({ cover: c, index, state, group: g, act, filtered }: Props & 
           In dieser Gruppe
         </label>
       )}
-      <div className="flex gap-1">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={filtered || index === 0}
-          onClick={() => move("up")}
-          title={filtered ? "Sortieren geht nur ohne Filter" : "Nach vorne"}
-          aria-label={`${label} nach vorne`}
-        >
-          <ArrowUp />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={filtered || index === state.covers.length - 1}
-          onClick={() => move("down")}
-          title={filtered ? "Sortieren geht nur ohne Filter" : "Nach hinten"}
-          aria-label={`${label} nach hinten`}
-        >
-          <ArrowDown />
-        </Button>
-        <Button variant="ghost" size="icon-sm" onClick={edit} title="Bearbeiten" aria-label={`${label} bearbeiten`}>
-          <Pencil />
-        </Button>
-        <Button variant="ghost" size="icon-sm" className="ml-auto text-destructive" onClick={remove} title="Löschen" aria-label={`${label} löschen`}>
-          <Trash2 />
-        </Button>
+      {/* Vier Touch-Knöpfe passen erst ab 188 px nebeneinander, darunter stehen sie zu zweit. */}
+      <div className="@container">
+        <div className="flex @min-[140px]:gap-1 pointer-coarse:grid pointer-coarse:grid-cols-2 pointer-coarse:justify-items-center pointer-coarse:@min-[188px]:flex">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={filtered || index === 0}
+            onClick={() => move("up")}
+            title={filtered ? "Sortieren geht nur ohne Filter" : "Nach vorne"}
+            aria-label={`${label} nach vorne`}
+          >
+            <ArrowUp />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={filtered || index === state.covers.length - 1}
+            onClick={() => move("down")}
+            title={filtered ? "Sortieren geht nur ohne Filter" : "Nach hinten"}
+            aria-label={`${label} nach hinten`}
+          >
+            <ArrowDown />
+          </Button>
+          <Button variant="ghost" size="icon-sm" onClick={edit} title="Bearbeiten" aria-label={`${label} bearbeiten`}>
+            <Pencil />
+          </Button>
+          <Button variant="ghost" size="icon-sm" className="ml-auto text-destructive pointer-coarse:ml-0 pointer-coarse:@min-[188px]:ml-auto" onClick={remove} title="Löschen" aria-label={`${label} löschen`}>
+            <Trash2 />
+          </Button>
+        </div>
       </div>
     </li>
   );
@@ -187,7 +193,7 @@ export function CoverList(props: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <CardTitle>Bibliothek ({filtered ? `${matching.length} von ${state.covers.length}` : state.covers.length})</CardTitle>
         {state.covers.length > 0 && (
-          <div className="flex w-full gap-2 sm:w-auto">
+          <div className="flex w-full flex-wrap gap-2 @xl:w-auto">
             <Select
               value={kind}
               onValueChange={(v) => {
@@ -207,7 +213,7 @@ export function CoverList(props: Props) {
                 ))}
               </SelectContent>
             </Select>
-            <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
+            <div className="relative min-w-28 flex-1 @xl:w-56 @xl:flex-none">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
@@ -228,7 +234,7 @@ export function CoverList(props: Props) {
         <p className="p-6 text-center text-muted-foreground">Nichts passt zu diesem Filter.</p>
       )}
       {shown.length > 0 ? (
-        <ul id="list" data-poll-guard className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3.5">
+        <ul id="list" data-poll-guard className="grid grid-cols-1 gap-3 @min-[270px]:grid-cols-2 @md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] @md:gap-3.5">
           {shown.map(({ c, index }) => (
             <CoverCard key={c.id} cover={c} index={index} filtered={filtered} {...props} />
           ))}

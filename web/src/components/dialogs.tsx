@@ -45,7 +45,7 @@ function AskForm({ req, onDone }: { req: AskRequest; onDone: (values: Values) =>
   });
 
   return (
-    <form onSubmit={form.handleSubmit(onDone)} noValidate className="grid gap-4">
+    <form onSubmit={form.handleSubmit(onDone)} noValidate className="grid grid-cols-1 gap-4">
       <DialogHeader>
         <DialogTitle>{req.title}</DialogTitle>
       </DialogHeader>
