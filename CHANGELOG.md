@@ -11,6 +11,8 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+## [0.4.0] - 2026-12-26
+
 ### Neu
 
 - Kindle: Regalblick startet auf aktueller Firmware direkt aus der Bibliothek (Scriptlet `documents/regalblick.sh` im Kindle-ZIP). KUAL funktioniert dort nicht mehr und ist nicht mehr nötig; auf älteren Kindles bleibt der Start über KUAL.
