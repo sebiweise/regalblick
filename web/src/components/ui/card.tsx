@@ -1,11 +1,12 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+/** Container für @-Varianten: Inhalte richten sich nach der Breite der Karte, nicht des Fensters. */
 function Card({ className, ...props }: React.ComponentProps<"section">) {
   return (
     <section
       data-slot="card"
-      className={cn("flex flex-col gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xs", className)}
+      className={cn("@container flex flex-col gap-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xs", className)}
       {...props}
     />
   );

@@ -20,7 +20,7 @@ export function SiteFooter({ server }: { server?: AppState["server"] }) {
   const running = server?.version ? `${server.version}${server.installation ? ` (${server.installation})` : ""}` : undefined;
   return (
     <footer className="mt-auto border-t bg-muted/40">
-      <div className="mx-auto grid max-w-[1100px] gap-8 px-5 py-8 text-sm text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-[1100px] gap-8 px-4 py-8 text-sm text-muted-foreground sm:grid-cols-2 sm:px-5 lg:grid-cols-[minmax(0,1.5fr)_1fr_1fr_auto]">
         <div className="grid content-start gap-2">
           <p className="font-serif text-base font-semibold text-foreground">Regalblick</p>
           <p>Buchcover, Zitate und Bilder für Kindle und E-Paper im Bücherregal. Open Source unter der MIT-Lizenz.</p>

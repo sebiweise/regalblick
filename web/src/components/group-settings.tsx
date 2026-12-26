@@ -20,8 +20,8 @@ interface Props {
 function SettingRow({ id, label, hint, checked, onChange }: { id: string; label: string; hint?: ReactNode; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="flex items-start justify-between gap-4">
-      <div className="grid gap-1">
-        <Label htmlFor={id} className="cursor-pointer">
+      <div className="grid min-w-0 gap-0.5">
+        <Label htmlFor={id} className="min-h-5 cursor-pointer">
           {label}
         </Label>
         {hint && <p className="text-sm text-muted-foreground">{hint}</p>}

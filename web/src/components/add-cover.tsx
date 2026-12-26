@@ -63,7 +63,7 @@ function UploadForm({ submit }: Props) {
   }
 
   return (
-    <form onSubmit={(e) => void form.handleSubmit(upload)(e)} noValidate className="grid gap-3">
+    <form onSubmit={(e) => void form.handleSubmit(upload)(e)} noValidate className="grid grid-cols-1 gap-3">
       <Controller
         name="kind"
         control={form.control}
@@ -92,7 +92,7 @@ function UploadForm({ submit }: Props) {
           onDrop={drop}
           aria-describedby={fileError ? "file-error" : undefined}
           className={cn(
-            "grid cursor-pointer place-items-center gap-1 rounded-lg border-2 border-dashed border-input p-5 text-sm text-muted-foreground transition-colors outline-none",
+            "grid cursor-pointer grid-cols-1 place-items-center gap-1 rounded-lg border-2 border-dashed border-input p-5 text-sm text-muted-foreground transition-colors outline-none",
             "hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
             fileError && "border-destructive",
             over && "border-primary text-primary",
@@ -105,7 +105,7 @@ function UploadForm({ submit }: Props) {
           <span className="hidden pointer-coarse:inline">
             <u>Bild auswählen</u>
           </span>
-          {file && <span className="text-foreground">{file.name}</span>}
+          {file && <span className="text-center text-foreground">{file.name}</span>}
         </button>
         <label htmlFor="file" className="sr-only">
           Bilddatei
@@ -113,7 +113,7 @@ function UploadForm({ submit }: Props) {
         <input ref={input} id="file" type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
         <FieldError id="file-error" errors={[fileError]} />
       </Field>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
         {(kind === "image" ? (["title"] as const) : (["title", "author"] as const)).map((name) => (
           <Controller
             key={name}
@@ -146,7 +146,7 @@ export function AddCover({ submit, act, state }: AddCoverProps) {
   return (
     <Card>
       <CardTitle>Inhalt hinzufügen</CardTitle>
-      <ToggleGroup type="single" value={mode} onValueChange={(v) => v && setMode(v)} aria-label="Art des Inhalts" className="flex-wrap">
+      <ToggleGroup type="single" value={mode} onValueChange={(v) => v && setMode(v)} aria-label="Art des Inhalts" className="grid w-full grid-cols-2 @md:flex @md:w-fit">
         <ToggleGroupItem value="search">Buch suchen</ToggleGroupItem>
         <ToggleGroupItem value="upload">Hochladen</ToggleGroupItem>
         <ToggleGroupItem value="quote">Zitat</ToggleGroupItem>
@@ -176,7 +176,7 @@ function QuoteForm({ submit }: Props) {
   }
 
   return (
-    <form onSubmit={(e) => void form.handleSubmit(save)(e)} noValidate className="grid gap-3">
+    <form onSubmit={(e) => void form.handleSubmit(save)(e)} noValidate className="grid grid-cols-1 gap-3">
       <Controller
         name="text"
         control={form.control}
@@ -198,7 +198,7 @@ function QuoteForm({ submit }: Props) {
           </Field>
         )}
       />
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 @lg:grid-cols-2">
         {(
           [
             ["author", "Autor:in (optional)"],
@@ -249,8 +249,8 @@ function ReadingForm({ submit, state }: Props & { state: AppState }) {
   }
 
   return (
-    <form onSubmit={(e) => void form.handleSubmit(save)(e)} noValidate className="grid gap-3">
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+    <form onSubmit={(e) => void form.handleSubmit(save)(e)} noValidate className="grid grid-cols-1 gap-3">
+      <div className="grid grid-cols-1 gap-3 @md:grid-cols-[minmax(0,1fr)_9rem]">
         <Controller
           name="bookId"
           control={form.control}
