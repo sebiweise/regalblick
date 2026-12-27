@@ -5,8 +5,10 @@ import { CardDescription } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
+import { Pagination } from "@/components/ui/pagination";
 import { api, json, type Cover } from "@/lib/api";
-import { BOOKIE_READING_LIST, parseBookieExport, type BookieExport, type ImportBook } from "@shared/books";
+import { BOOKIE_LISTS, BOOKIE_READING_LIST, BOOKIE_WISHLIST, parseBookieExport, type BookieExport, type ImportBook } from "@shared/books";
+import { paginate } from "@shared/paging";
 
 interface Props {
   act: (fn: () => Promise<unknown>, msg?: string) => Promise<boolean>;
@@ -22,7 +24,8 @@ interface Progress {
   missing: ImportBook[];
 }
 
-const listLabel = (name: string) => (name === BOOKIE_READING_LIST ? "Lese ich gerade" : name.replaceAll("_", " "));
+const MISSING_PAGE_SIZE = 10;
+const listLabel = (name: string) => BOOKIE_LISTS[name] ?? name;
 const isReading = (book: ImportBook) => book.lists.includes(BOOKIE_READING_LIST);
 
 /** Bibliotheks-Export von Bookie: Datei lesen, Listen auswählen, Bücher einzeln übernehmen. */
@@ -32,6 +35,7 @@ export function ImportBooks({ act }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [missingPage, setMissingPage] = useState(1);
   const [running, setRunning] = useState(false);
   const cancelled = useRef(false);
   /** Bibliotheks-IDs der Bücher, die gerade gelesen werden */
@@ -58,7 +62,7 @@ export function ImportBooks({ act }: Props) {
       const parsed = parseBookieExport(await file.text());
       if (!parsed.books.length) throw new Error("In der Datei stehen keine Bücher.");
       setData(parsed);
-      setSelected(new Set(parsed.lists.map((l) => l.name)));
+      setSelected(new Set(parsed.lists.map((l) => l.name).filter((name) => name !== BOOKIE_WISHLIST)));
     } catch (e) {
       setData(null);
       setError((e as Error).message);
@@ -68,6 +72,7 @@ export function ImportBooks({ act }: Props) {
   async function run() {
     cancelled.current = false;
     reading.current = new Set();
+    setMissingPage(1);
     setRunning(true);
     const state: Progress = { done: 0, total: books.length, added: 0, existing: 0, missing: [] };
     setProgress({ ...state });
@@ -107,6 +112,7 @@ export function ImportBooks({ act }: Props) {
     }, `„${book.title}“ hinzugefügt.`);
   }
 
+  const missing = paginate(progress?.missing ?? [], missingPage, MISSING_PAGE_SIZE);
   const complete = !!progress && progress.done === progress.total;
 
   return (
@@ -173,14 +179,15 @@ export function ImportBooks({ act }: Props) {
         </p>
       )}
 
-      {!running && !!progress?.missing.length && (
+      {!running && missing.total > 0 && (
         <div className="grid grid-cols-1 gap-2">
           <p className="text-sm">Für diese Bücher hat Open Library kein Cover. Mit einem eigenen Bild kommen sie in die Bibliothek:</p>
           <ul data-poll-guard className="grid grid-cols-1 gap-2">
-            {progress.missing.map((book) => (
+            {missing.items.map((book) => (
               <MissingBook key={book.isbn ?? `${book.title}|${book.author}`} book={book} onPick={(file) => uploadMissing(book, file)} />
             ))}
           </ul>
+          <Pagination page={missing.page} pages={missing.pages} onPageChange={setMissingPage} label="Bücher ohne Cover" />
         </div>
       )}
 

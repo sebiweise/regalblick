@@ -22,6 +22,18 @@ describe("cleanTitle", () => {
     expect(cleanTitle("Regie: Roman Polanski")).toBe("Regie: Roman Polanski");
     expect(cleanTitle("Sapiens: Eine kurze Geschichte")).toBe("Sapiens: Eine kurze Geschichte");
     expect(cleanTitle("(Ohne Namen)")).toBe("(Ohne Namen)");
+    expect(cleanTitle("The Weight of Falling (in Love)")).toBe("The Weight of Falling (in Love)");
+    expect(cleanTitle("Dark Romance")).toBe("Dark Romance");
+  });
+
+  it("kommt mit mehreren Klammern, Doppelpunkten und doppelten Reihen zurecht", () => {
+    expect(cleanTitle("The Pain of Truth: Dark Romance – Bad Hero Romance (November's Death) (German Edition)")).toBe("The Pain of Truth");
+    expect(cleanTitle("Right beside You - Für immer: (Liebesroman) (Sinful City Affairs) (German Edition)")).toBe("Right beside You - Für immer");
+    expect(cleanTitle("The Ashes and the Star-Cursed King (Crowns of Nyaxia, #2):")).toBe("The Ashes and the Star-Cursed King");
+    expect(cleanTitle("Knightstone Academy / Knightstone Academy 3")).toBe("Knightstone Academy 3");
+    expect(cleanTitle("Seven Deadly Thorns - Ein Herz Mit farbig gestaltetem Buchschnitt - nur in limitierter Erstauflage. Roman")).toBe(
+      "Seven Deadly Thorns - Ein Herz",
+    );
   });
 });
 
@@ -60,6 +72,11 @@ describe("parseBookieExport", () => {
         { name: "Lieblinge", count: 2 },
       ],
     });
+  });
+
+  it("vereinheitlicht Namen von Autor:innen", () => {
+    const csv = [HEADER, `,A,"Wonda, J. S.",finished,${DATES}`, `,B,Hannah  Grace,finished,${DATES}`, `,C,"Eins, Zwei",finished,${DATES}`].join("\n");
+    expect(parseBookieExport(csv).books.map((b) => b.author)).toEqual(["J. S. Wonda", "Hannah Grace", "Eins, Zwei"]);
   });
 
   it("lehnt andere Dateien ab", () => {

@@ -5,6 +5,16 @@
 
 /** Liste in Bookie mit dem, was gerade gelesen wird */
 export const BOOKIE_READING_LIST = "currently_reading";
+/** Bücher, die noch gar nicht im Regal stehen; beim Import nicht vorausgewählt */
+export const BOOKIE_WISHLIST = "wishlist";
+/** Namen der festen Listen von Bookie; eigene Listen behalten ihren Namen */
+export const BOOKIE_LISTS: Readonly<Record<string, string>> = {
+  [BOOKIE_READING_LIST]: "Lese ich gerade",
+  finished: "Gelesen",
+  want_to_read: "Möchte ich lesen",
+  did_not_finish: "Abgebrochen",
+  [BOOKIE_WISHLIST]: "Wunschliste",
+};
 
 /**
  * Kennung eines Buchs: ISBN-13 (ISBN-10 wird umgerechnet) oder die ASIN eines E-Books.
@@ -22,14 +32,30 @@ export function bookKey(input: string): string | undefined {
 }
 
 const GENRE =
-  /\s*(?::|\||\s[-–—])\s*(?:roman|thriller|psychothriller|krimi|kriminalroman|liebesroman|novelle|erzählung|erzählungen)\s*(?=$|[-–—:|,.(]).*$/iu;
+  /\s*(?::|\||\s[-–—])\s*(?:roman|dark romance|thriller|psychothriller|krimi|kriminalroman|liebesroman|novelle|erzählung|erzählungen)\s*(?=$|[-–—:|,.(]).*$/iu;
+
+/** Klammer am Ende */
+const TRAILING_PARENS = /\s*\(([^()]*)\)[\s:]*$/;
+/** Klammern mit Bandnummer, Reihe oder Ausgabe; „(in Love)“ gehört dagegen zum Titel */
+const SERIES = /\d|\b(?:reihe|serie|series|edition|ausgabe)\b/i;
+
+function stripSeries(title: string): string {
+  let rest = title;
+  let match = TRAILING_PARENS.exec(rest);
+  if (!match || !SERIES.test(match[1]!)) return title;
+  // Vor „(German Edition)“ stehen oft weitere Klammern mit Reihe und Genre
+  for (; match; match = TRAILING_PARENS.exec(rest)) rest = rest.slice(0, match.index);
+  return rest.replace(/[\s:]+$/, "");
+}
 
 /** Titel ohne Reihe in Klammern am Ende und ohne Werbetext, wie ihn Shops an den Titel hängen. */
 export function cleanTitle(title: string): string {
   const full = title.replace(/\s+/g, " ").trim();
-  const short = full
-    .replace(/\s*\([^()]*\)$/, "")
+  const short = stripSeries(full)
+    .replace(/\s+mit farbig gestaltetem (?:buch|farb)schnitt\b.*$/i, "")
     .replace(GENRE, "")
+    // „Reihe / Reihe 3“ → „Reihe 3“
+    .replace(/^(.+) \/ (?=\1)/, "")
     .trim();
   return short || full;
 }
@@ -57,6 +83,14 @@ export function sameAuthor(a: string, b: string): boolean {
     const parts = normalizeText(name).split(" ").filter(Boolean);
     return parts.length > 0 && parts.every((p) => known.has(p));
   });
+}
+
+/** Einheitliche Leerzeichen, „Wonda, J. S.“ → „J. S. Wonda“ */
+function cleanAuthor(author: string): string {
+  return author
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^([\p{L}'’-]+), ((?:\p{L}\.\s?)+)$/u, "$2 $1");
 }
 
 export interface ImportBook {
@@ -117,7 +151,7 @@ export function parseBookieExport(text: string): BookieExport {
     const title = get(at.title);
     if (!title) continue;
     const isbn = bookKey(get(at.isbn));
-    const author = get(at.author) || undefined;
+    const author = cleanAuthor(get(at.author)) || undefined;
     const id = isbn ?? `${normalizeText(title)}|${normalizeText(author ?? "")}`;
     const book = books.get(id) ?? { isbn, title: cleanTitle(title), author, lists: [] };
     const list = get(at.list);
