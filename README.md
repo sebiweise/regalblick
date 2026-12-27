@@ -25,6 +25,7 @@ Die Displays holen nur ein fertiges Bild in ihrer Größe ab. Die ganze Logik li
 ## Funktionen
 
 - Bücher nach Titel, Autor:in oder ISBN bei Open Library suchen und mit einem Klick hinzufügen, oder eigene Bilder hochladen (Drag & Drop)
+- Bibliothek aus der App [Bookie](https://apps.apple.com/de/app/id1616406453) importieren (CSV-Export), „Gerade gelesen“ wird mit übernommen
 - Neben Buchcovern weitere Inhalte: eigene Bilder (Fotos, Zeichnungen), Zitate und kurze Texte (als Schrift gerendert, Größe passt sich an) und „Gerade gelesen“ (Cover mit Titel, Autor:in und Fortschrittsbalken)
 - Eigene Bibliothek nach Titel oder Autor:in filtern, Suche und Bibliothek mit Seiten
 - Reihenfolge ändern, Titel/Autor bearbeiten, Cover sofort anzeigen
@@ -221,10 +222,12 @@ Bodys werden geprüft (Schemas in `src/schemas.ts`). Ungültige Eingaben beantwo
 | `GET` | `/kindle.png?id=…`, `/kindle/sleep?id=…` | Kurzform; ohne `id` gilt das Display `kindle` |
 | `GET` | `/group/:id/preview.png` | Aktuelles Bild einer Gruppe in Standardgröße |
 | `GET` | `/api/state` | Kompletter Zustand: Cover, Gruppen, Displays, `migration` (siehe `/api/migration`); dazu `server` mit `version`, `installation` (`Docker`, `Home-Assistant-App`, `Node.js`) und `publicUrl` |
-| `POST` | `/api/covers` | Upload (`multipart/form-data`: `file`, `title`, `author`, `kind` = `cover` oder `image`) |
+| `POST` | `/api/covers` | Upload (`multipart/form-data`: `file`, `title`, `author`, `kind` = `cover` oder `image`, optional `isbn`) |
 | `POST` | `/api/covers/quote` | Zitat, `{ "text", "author", "title" (Quelle) }`, Text höchstens 600 Zeichen |
 | `POST` | `/api/covers/reading` | „Gerade gelesen“ zu einem Cover der Bibliothek, `{ "bookId", "progress" (0–100, optional) }` |
 | `POST` | `/api/covers/isbn` | `{ "isbn": "…" }` |
+| `POST` | `/api/import/book` | Buch aus einem Export übernehmen, `{ "title", "author", "isbn" (ISBN oder ASIN) }`: `{ status: "added" \| "existing" \| "missing", cover }`, `missing` = kein Cover bei Open Library, nichts angelegt |
+| `POST` | `/api/import/reading` | „Gerade gelesen“ an den Export angleichen, `{ "bookIds" }`; von Hand angelegte Einträge bleiben |
 | `GET` | `/api/covers?page=1&pageSize=24&q=…` | Bibliothek seitenweise, optional nach Titel oder Autor:in gefiltert: `{ items, page, pageSize, pages, total }` (`pageSize` höchstens 100) |
 | `GET` | `/api/search?q=…&page=1` | Bücher mit Cover bei Open Library suchen (Titel, Autor:in oder ISBN), 24 Treffer je Seite: `{ results: [{ coverId, title, author, year }], page, pages, total }` |
 | `GET` | `/api/search/cover/:coverId` | Vorschaubild eines Treffers, über den Server geholt |

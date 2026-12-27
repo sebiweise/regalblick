@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import sharp, { type Metadata } from "sharp";
+import { bookKey, cleanTitle, sameAuthor, sameTitle } from "./books.js";
 import { MAX_UPLOAD_BYTES, parseIsbn } from "./schemas.js";
 import { coversDir, store, type Cover } from "./store.js";
 
@@ -39,7 +40,7 @@ export class HttpError extends Error {
 /** Hochgeladenes Bild als Buchcover oder als eigenes Bild (kind "image"). */
 export async function addFromUpload(
   data: Buffer,
-  meta: { title: string; author?: string; kind?: "cover" | "image" },
+  meta: { title: string; author?: string; kind?: "cover" | "image"; isbn?: string },
 ): Promise<Cover> {
   const id = randomUUID();
   const file = await saveImage(id, data);
@@ -137,7 +138,7 @@ export async function searchThumbnail(coverIdRaw: unknown): Promise<Buffer> {
 }
 
 /** Fügt einen Suchtreffer als Cover hinzu (große Fassung von Open Library). */
-export async function addFromOpenLibrary(meta: { coverId?: unknown; title?: string; author?: string }): Promise<Cover> {
+export async function addFromOpenLibrary(meta: { coverId?: unknown; title?: string; author?: string; isbn?: string }): Promise<Cover> {
   const coverId = parseCoverId(meta.coverId);
   const res = await fetchOpenLibrary(
     `https://covers.openlibrary.org/b/id/${coverId}-L.jpg?default=false`,
@@ -149,7 +150,59 @@ export async function addFromOpenLibrary(meta: { coverId?: unknown; title?: stri
   const file = await saveImage(id, data);
   const title = meta.title?.trim().slice(0, 200) || "Ohne Titel";
   const author = meta.author?.trim().slice(0, 200) || undefined;
-  return store.addCover({ id, file, title, author });
+  return store.addCover({ id, file, title, author, isbn: meta.isbn });
+}
+
+/** null statt 404, damit die Suche nach einem Cover beim nächsten Weg weitergeht. */
+async function orNull<T>(promise: Promise<T>): Promise<T | null> {
+  try {
+    return await promise;
+  } catch (err) {
+    if (err instanceof HttpError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+/**
+ * Cover-ID bei Open Library: erst genau die Ausgabe zur ISBN, sonst ein Buch mit gleichem Titel und gleicher
+ * Autor:in. Abrufe per Cover-ID sind dort nicht begrenzt, Cover direkt per ISBN nur 100 in 5 Minuten.
+ */
+async function findCoverId(book: { isbn?: string; title: string; author?: string }): Promise<number | undefined> {
+  const valid = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) > 0;
+  if (book.isbn && parseIsbn(book.isbn)) {
+    const res = await orNull(fetchOpenLibrary(`https://openlibrary.org/isbn/${book.isbn}.json`, 15_000, "Nicht gefunden."));
+    const edition = res && ((await res.json()) as { covers?: number[] });
+    const id = edition?.covers?.find(valid);
+    if (id) return id;
+  }
+  // Ohne Autor:in wäre ein gleicher Titel zu oft ein anderes Buch
+  if (!book.author) return undefined;
+  const params = new URLSearchParams({
+    title: cleanTitle(book.title),
+    author: book.author.split(/[,;&]/)[0]!.trim(),
+    fields: "title,author_name,cover_i",
+    limit: "10",
+  });
+  const res = await orNull(fetchOpenLibrary(`https://openlibrary.org/search.json?${params}`, 15_000, "Nichts gefunden."));
+  const docs = res ? (((await res.json()) as OpenLibrarySearch).docs ?? []) : [];
+  return docs.find(
+    (d) => valid(d.cover_i) && sameTitle(d.title ?? "", book.title) && sameAuthor(book.author!, (d.author_name ?? []).join(" ")),
+  )?.cover_i;
+}
+
+export type ImportResult = { status: "added" | "existing"; cover: Cover } | { status: "missing" };
+
+/** Ein Buch aus einem Import übernehmen. Vorhandene Bücher bleiben, wie sie sind; ohne Cover wird nichts angelegt. */
+export async function importBook(book: { isbn?: string; title: string; author?: string }): Promise<ImportResult> {
+  const existing = store.findBook(book);
+  if (existing) {
+    if (book.isbn) await store.setIsbn(existing.id, book.isbn);
+    return { status: "existing", cover: existing };
+  }
+  const coverId = await findCoverId(book);
+  if (!coverId) return { status: "missing" };
+  const cover = await orNull(addFromOpenLibrary({ ...book, coverId }));
+  return cover ? { status: "added", cover } : { status: "missing" };
 }
 
 interface OpenLibraryBook {
@@ -187,7 +240,7 @@ export async function addFromIsbn(isbnRaw: string, meta: { title?: string; autho
 
   const id = randomUUID();
   const file = await saveImage(id, data);
-  return store.addCover({ id, file, title: title || `ISBN ${isbn}`, author });
+  return store.addCover({ id, file, title: title || `ISBN ${isbn}`, author, isbn: bookKey(isbn) });
 }
 
 /** Löscht einen Inhalt samt Bilddatei; „Gerade gelesen“-Einträge zu diesem Cover gehen mit. Liefert die Zahl der entfernten Inhalte. */
