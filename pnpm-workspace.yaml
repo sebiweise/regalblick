@@ -11,3 +11,4 @@ pmOnFail: ignore
 # the major version the parent asks for. Remove once the parents require them.
 overrides:
   'minimatch@>=11.0.0 <11.0.25': ^11.0.25
+  'ws@>=8.0.0 <8.23.4': ^8.23.4
