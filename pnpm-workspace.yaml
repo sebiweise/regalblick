@@ -6,3 +6,8 @@ allowBuilds:
 # writes the lockfile as two YAML documents, which SonarCloud's dependency
 # analysis (and other YAML tooling) cannot parse.
 pmOnFail: ignore
+
+# Security fixes for transitive dependencies (Dependabot alerts), each within
+# the major version the parent asks for. Remove once the parents require them.
+overrides:
+  'minimatch@>=11.0.0 <11.0.25': ^11.0.25
