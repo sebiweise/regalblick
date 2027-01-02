@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import sharp, { type Metadata } from "sharp";
-import { bookKey, cleanTitle, sameAuthor, sameTitle } from "./books.js";
+import { bookKey, cleanTitle, sameAuthor, sameTitle, titleParts } from "./books.js";
 import { MAX_UPLOAD_BYTES, parseIsbn } from "./schemas.js";
 import { coversDir, store, type Cover } from "./store.js";
 
@@ -190,9 +190,25 @@ async function orNull<T>(promise: Promise<T>): Promise<T | null> {
   }
 }
 
+/** Bücher mit genau diesem Titel von dieser Autor:in, auch solche ohne Cover. */
+async function findByTitle(title: string, author: string): Promise<{ coverId?: number }[]> {
+  const params = new URLSearchParams({
+    title: cleanTitle(title),
+    author: author.split(/[,;&]/)[0]!.trim(),
+    fields: "title,author_name,cover_i",
+    limit: "10",
+  });
+  const res = await orNull(fetchOpenLibrary(`https://openlibrary.org/search.json?${params}`, 15_000, "Nichts gefunden."));
+  const docs = res ? (((await res.json()) as OpenLibrarySearch).docs ?? []) : [];
+  return docs
+    .filter((d) => sameTitle(d.title ?? "", title) && sameAuthor(author, (d.author_name ?? []).join(" ")))
+    .map((d) => ({ coverId: validCoverId(d.cover_i) ? d.cover_i : undefined }));
+}
+
 /**
  * Cover-ID bei Open Library: erst genau die Ausgabe zur ISBN, sonst ein Buch mit gleichem Titel und gleicher
- * Autor:in. Abrufe per Cover-ID sind dort nicht begrenzt, Cover direkt per ISBN nur 100 in 5 Minuten.
+ * Autor:in, zuletzt ohne den Reihennamen im Titel. Abrufe per Cover-ID sind dort nicht begrenzt, Cover direkt
+ * per ISBN nur 100 in 5 Minuten.
  */
 async function findCoverId(book: { isbn?: string; title: string; author?: string }): Promise<number | undefined> {
   if (book.isbn && parseIsbn(book.isbn)) {
@@ -201,17 +217,17 @@ async function findCoverId(book: { isbn?: string; title: string; author?: string
   }
   // Ohne Autor:in wäre ein gleicher Titel zu oft ein anderes Buch
   if (!book.author) return undefined;
-  const params = new URLSearchParams({
-    title: cleanTitle(book.title),
-    author: book.author.split(/[,;&]/)[0]!.trim(),
-    fields: "title,author_name,cover_i",
-    limit: "10",
-  });
-  const res = await orNull(fetchOpenLibrary(`https://openlibrary.org/search.json?${params}`, 15_000, "Nichts gefunden."));
-  const docs = res ? (((await res.json()) as OpenLibrarySearch).docs ?? []) : [];
-  return docs.find(
-    (d) => validCoverId(d.cover_i) && sameTitle(d.title ?? "", book.title) && sameAuthor(book.author!, (d.author_name ?? []).join(" ")),
-  )?.cover_i;
+  const coverOf = (books: { coverId?: number }[]) => books.find((b) => b.coverId)?.coverId;
+  const full = coverOf(await findByTitle(book.title, book.author));
+  if (full) return full;
+  // Welcher Teil die Reihe ist, steht nirgends. Gibt es zu mehreren Teilen ein Buch (etwa einen Sammelband, der
+  // wie die Reihe heißt), ist die Zuordnung offen: lieber kein Cover als ein falsches.
+  const matches: { coverId?: number }[][] = [];
+  for (const part of titleParts(book.title)) {
+    const found = await findByTitle(part, book.author);
+    if (found.length > 0) matches.push(found);
+  }
+  return matches.length === 1 ? coverOf(matches[0]!) : undefined;
 }
 
 export type ImportResult = { status: "added" | "existing"; cover: Cover } | { status: "missing" };

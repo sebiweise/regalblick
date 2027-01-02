@@ -11,9 +11,14 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Import aus Bookie: Bei jedem Buch ohne Cover öffnet „Im Web suchen“ eine Bildersuche nach Titel und Autor:in. Das gefundene Bild lässt sich direkt daneben hochladen.
+
 ### Behoben
 
 - Suche per ISBN: Der erste Treffer zeigt jetzt das Cover genau der eingegebenen Ausgabe. Bisher kam das Cover irgendeiner Ausgabe des Buchs, oft in einer anderen Sprache.
+- Import aus Bookie: Findet mehr Cover, weil Bücher mit dem Namen der Reihe im Titel („Titel - Reihe“ oder „Reihe - Titel“) auch ohne ihn gesucht werden. Dafür den Export einfach noch einmal importieren.
 
 ## [0.5.0] - 2027-01-02
 

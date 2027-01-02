@@ -60,6 +60,24 @@ export function cleanTitle(title: string): string {
   return short || full;
 }
 
+/**
+ * Die Teile um „ - “, denn Shops hängen den Reihennamen vorn oder hinten an („Reihe - Titel“, „Titel - Reihe“).
+ * Leer, wenn der Titel nur aus einem Teil besteht.
+ */
+export function titleParts(title: string): string[] {
+  const parts = cleanTitle(title)
+    .split(/\s[-–—]\s/)
+    .map((part) => part.trim())
+    .filter((part) => normalizeText(part) !== "");
+  return parts.length > 1 ? [...new Set(parts)] : [];
+}
+
+/** Bildersuche im Web nach dem Cover. Öffnet nur der Nutzer, der Server lädt von dort nichts. */
+export function coverSearchUrl(book: { title: string; author?: string }): string {
+  const q = [book.title, book.author, "Buchcover"].filter(Boolean).join(" ");
+  return `https://www.google.com/search?${new URLSearchParams({ udm: "2", q })}`;
+}
+
 /** Text zum Vergleichen: klein, ohne Akzente und Satzzeichen */
 export function normalizeText(value: string): string {
   return value
