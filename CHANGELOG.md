@@ -11,6 +11,8 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+## [0.5.0] - 2027-01-02
+
 ### Neu
 
 - Import aus Bookie: Unter „Inhalt hinzufügen“ › „Import“ den Bibliotheks-Export der App auswählen und Listen aussuchen. Cover kommen von Open Library, für die übrigen Bücher lässt sich gleich ein eigenes Bild hochladen. Ein späterer Export ergänzt nur neue Bücher und aktualisiert „Gerade gelesen“; eigene Titel, Bilder und von Hand angelegte Einträge bleiben.
