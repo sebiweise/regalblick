@@ -56,6 +56,33 @@ describe("importBook", () => {
     expect(calls[0]!.searchParams.get("title")).toBe("Der Schwarm");
   });
 
+  describe("mit Reihenname im Titel", () => {
+    const author = "Roxy Sloane";
+    /** Suche nach Titel nachstellen: Titel → Cover-ID, null für ein Buch ohne Cover */
+    function library(books: Record<string, number | null>) {
+      vi.stubGlobal("fetch", async (input: string) => {
+        const url = new URL(input);
+        if (url.pathname !== "/search.json") return new Response(new Uint8Array(jpeg));
+        const title = url.searchParams.get("title")!;
+        return Response.json({ docs: title in books ? [{ title, author_name: [author], cover_i: books[title] }] : [] });
+      });
+    }
+
+    it("findet das Buch, egal ob die Reihe vorn oder hinten steht", async () => {
+      library({ "Break My Rules": 7, "Cross My Heart": 8 });
+      expect(await importBook({ title: "Break My Rules - Oxford Legacy", author })).toMatchObject({
+        status: "added",
+        cover: { title: "Break My Rules - Oxford Legacy" },
+      });
+      expect((await importBook({ title: "Oxford Legacy - Cross My Heart", author })).status).toBe("added");
+    });
+
+    it("nimmt kein Cover, wenn auch die Reihe wie ein Buch heißt", async () => {
+      library({ "Seal My Fate": null, "Oxford Legacy": 9 });
+      expect(await importBook({ title: "Seal My Fate - Oxford Legacy", author })).toEqual({ status: "missing" });
+    });
+  });
+
   it("erkennt von Hand angelegte Bücher und ändert Titel und Bild nicht", async () => {
     openLibrary({});
     const own = await store.addCover({ title: "der schwarm", file: "eigen.jpg" });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookKey, cleanTitle, parseBookieExport, parseCsv, sameAuthor, sameTitle } from "./books.js";
+import { bookKey, cleanTitle, parseBookieExport, parseCsv, sameAuthor, sameTitle, titleParts } from "./books.js";
 
 const HEADER = "isbn,title,contributors,list_name,is_default,list_created_at,entry_created_at";
 const DATES = "True,2026-12-27 15:44:46,2026-12-27 15:44:46";
@@ -34,6 +34,14 @@ describe("cleanTitle", () => {
     expect(cleanTitle("Seven Deadly Thorns - Ein Herz Mit farbig gestaltetem Buchschnitt - nur in limitierter Erstauflage. Roman")).toBe(
       "Seven Deadly Thorns - Ein Herz",
     );
+  });
+});
+
+describe("titleParts", () => {
+  it("teilt nur an Strichen mit Leerzeichen und lässt einteilige Titel aus", () => {
+    expect(titleParts("Seal My Fate - Oxford Legacy")).toEqual(["Seal My Fate", "Oxford Legacy"]);
+    expect(titleParts("Lancaster Prep – Things I Wanted to Say: Roman (Band 1)")).toEqual(["Lancaster Prep", "Things I Wanted to Say"]);
+    expect(titleParts("The Ashes and the Star-Cursed King")).toEqual([]);
   });
 });
 

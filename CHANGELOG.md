@@ -14,6 +14,7 @@ Regeln für diese Datei:
 ### Behoben
 
 - Suche per ISBN: Der erste Treffer zeigt jetzt das Cover genau der eingegebenen Ausgabe. Bisher kam das Cover irgendeiner Ausgabe des Buchs, oft in einer anderen Sprache.
+- Import aus Bookie: Findet mehr Cover, weil Bücher mit dem Namen der Reihe im Titel („Titel - Reihe“ oder „Reihe - Titel“) auch ohne ihn gesucht werden. Dafür den Export einfach noch einmal importieren.
 
 ## [0.5.0] - 2027-01-02
 
