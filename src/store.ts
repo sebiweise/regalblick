@@ -5,6 +5,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { asc, count, eq, sql } from "drizzle-orm";
 import { config } from "./config.js";
 import { openDb, schema, type Db } from "./db/index.js";
+import { sameAuthor, sameTitle } from "./books.js";
 import { ITEM_KINDS, type Cover, type ItemPatch, type NewItem } from "./items.js";
 
 export { ITEM_KINDS, itemLabel, type Cover, type ItemKind, type ItemPatch, type NewItem } from "./items.js";
@@ -363,6 +364,8 @@ class Store extends EventEmitter {
       text: input.text?.trim() || undefined,
       bookId: input.bookId,
       progress: input.progress,
+      isbn: input.isbn,
+      source: input.source,
       addedAt: new Date().toISOString(),
     };
     this.state.covers.push(cover);
@@ -396,6 +399,48 @@ class Store extends EventEmitter {
   /** Kann ein Inhalt als Buch für „Gerade gelesen“ dienen? Nur Cover und Bilder haben ein Bild. */
   isBook(item: Cover | undefined): item is Cover & { file: string } {
     return !!item && (item.kind === "cover" || item.kind === "image") && !!item.file;
+  }
+
+  /**
+   * Buch der Bibliothek zu einem Import: erst nach ISBN/ASIN, sonst nach Titel und Autor:in. Bücher mit
+   * anderer Kennung gelten trotz gleichem Titel als andere Ausgabe.
+   */
+  findBook(book: { isbn?: string; title: string; author?: string }): Cover | undefined {
+    const covers = this.state.covers.filter((c) => c.kind === "cover");
+    const byIsbn = book.isbn && covers.find((c) => c.isbn === book.isbn);
+    if (byIsbn) return byIsbn;
+    return covers.find(
+      (c) =>
+        !(c.isbn && book.isbn) &&
+        sameTitle(c.title, book.title) &&
+        (!c.author || !book.author || sameAuthor(c.author, book.author) || sameAuthor(book.author, c.author)),
+    );
+  }
+
+  /** Merkt sich die Kennung eines Buchs, das bisher keine hatte. */
+  async setIsbn(id: string, isbn: string): Promise<void> {
+    const cover = this.getCover(id);
+    if (!cover || cover.isbn) return;
+    cover.isbn = isbn;
+    this.saveCover(cover);
+    await this.changed();
+  }
+
+  /**
+   * Gleicht „Gerade gelesen“ mit dem Import ab: legt fehlende Einträge an und entfernt vom Import angelegte,
+   * die nicht mehr dabei sind. Von Hand angelegte Einträge und ihr Fortschritt bleiben.
+   */
+  async syncImportedReadings(bookIds: string[]): Promise<{ added: number; removed: number }> {
+    const wanted = new Set(bookIds.filter((id) => this.isBook(this.getCover(id))));
+    const outdated = this.state.covers.filter((c) => c.kind === "reading" && c.source === "bookie" && !wanted.has(c.bookId ?? ""));
+    for (const reading of outdated) await this.removeCover(reading.id);
+    let added = 0;
+    for (const bookId of wanted) {
+      if (this.readingsOf(bookId).length) continue;
+      await this.addCover({ kind: "reading", bookId, source: "bookie" });
+      added++;
+    }
+    return { added, removed: outdated.length };
   }
 
   /** „Gerade gelesen“-Einträge, die auf dieses Cover zeigen */
@@ -699,6 +744,8 @@ function coverRow(c: Cover, position: number): typeof schema.covers.$inferInsert
     text: c.text ?? null,
     bookId: c.bookId ?? null,
     progress: c.progress ?? null,
+    isbn: c.isbn ?? null,
+    source: c.source ?? null,
     position,
     addedAt: c.addedAt,
   };

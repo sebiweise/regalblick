@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ImportBooks } from "@/components/import-books";
 import { SearchCover } from "@/components/search-cover";
 import { api, json, type AppState } from "@/lib/api";
 import { parseProgress, quoteForm, readingForm, uploadForm } from "@/lib/schemas";
@@ -151,10 +152,14 @@ export function AddCover({ submit, act, state }: AddCoverProps) {
         <ToggleGroupItem value="upload">Hochladen</ToggleGroupItem>
         <ToggleGroupItem value="quote">Zitat</ToggleGroupItem>
         <ToggleGroupItem value="reading">Gerade gelesen</ToggleGroupItem>
+        <ToggleGroupItem value="import" className="col-span-2">
+          Import
+        </ToggleGroupItem>
       </ToggleGroup>
       {mode === "search" && <SearchCover act={act} />}
       {mode === "upload" && <UploadForm submit={submit} />}
       {mode === "quote" && <QuoteForm submit={submit} />}
+      {mode === "import" && <ImportBooks act={act} />}
       {mode === "reading" && <ReadingForm submit={submit} state={state} />}
     </Card>
   );

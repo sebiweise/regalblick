@@ -1,10 +1,11 @@
 /**
  * Zod-Schemas für alles, was über die API hereinkommt. Server und Web-Oberfläche nutzen dieselben
  * Schemas: der Server prüft damit jeden Body, die Formulare zeigen dieselben Meldungen schon beim Tippen.
- * Nur `zod` importieren, damit die Datei auch im Browser-Bundle läuft.
+ * Nur `zod` und Module ohne Abhängigkeiten importieren, damit die Datei auch im Browser-Bundle läuft.
  */
 import { z } from "zod";
 import de from "zod/v4/locales/de.js";
+import { bookKey } from "./books.js";
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from "./paging.js";
 
 // Standardmeldungen auf Deutsch; eigene Meldungen unten für alles, was Nutzer sehen.
@@ -46,6 +47,16 @@ export const isbnField = z
     }
     return isbn;
   });
+
+/** ISBN oder ASIN aus einem Import; ISBN-10 wird zu ISBN-13 */
+const bookKeyField = z.string({ error: "ISBN muss Text sein." }).transform((value, ctx) => {
+  const key = bookKey(value);
+  if (!key) {
+    ctx.addIssue({ code: "custom", message: "Ungültige ISBN oder ASIN." });
+    return z.NEVER;
+  }
+  return key;
+});
 
 export const searchQueryField = z
   .string({ error: "Suchbegriff fehlt." })
@@ -97,7 +108,11 @@ export const uploadMeta = z.object({
   title: titleField.default(""),
   author: authorField.default(""),
   kind: z.enum(["cover", "image"], { error: "Art muss cover oder image sein." }).default("cover"),
+  /** ISBN oder ASIN, wenn das Bild zu einem importierten Buch gehört */
+  isbn: bookKeyField.optional(),
 });
+export const importBookBody = z.object({ isbn: bookKeyField.optional(), title: requiredTitle, author: authorField.optional() });
+export const importReadingBody = z.object({ bookIds: z.array(z.string().min(1)).max(1000, "Zu viele Bücher.") });
 export const quoteBody = z.object({ text: quoteTextField, author: authorField.optional(), title: sourceField.optional() });
 export const readingBody = z.object({ bookId: bookIdField, progress: progressField.optional() });
 export const coverPatchBody = z.object({

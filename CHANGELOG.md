@@ -11,6 +11,10 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Import aus Bookie: Unter „Inhalt hinzufügen“ › „Import“ den Bibliotheks-Export der App auswählen und Listen aussuchen. Cover kommen von Open Library, für die übrigen Bücher lässt sich gleich ein eigenes Bild hochladen. Ein späterer Export ergänzt nur neue Bücher und aktualisiert „Gerade gelesen“; eigene Titel, Bilder und von Hand angelegte Einträge bleiben.
+
 ### Behoben
 
 - Web-Oberfläche: Lange Titel und Namen drücken Karten und Spalten nicht mehr auf, dadurch überlappt nichts mehr. Auf dem Smartphone und auf schmalen Tablets stehen zwei Cover nebeneinander, die Schilder „Aktuell“ und „Gerade gelesen“ verdecken sich nicht mehr, lange Gruppennamen werden im Auswahlfeld gekürzt, und Dialoge lassen sich auf niedrigen Bildschirmen scrollen.

@@ -29,6 +29,10 @@ export interface Cover {
   bookId?: string;
   /** reading: Fortschritt in Prozent (0–100), optional */
   progress?: number;
+  /** cover: ISBN-13 oder ASIN, um das Buch beim nächsten Import wiederzuerkennen */
+  isbn?: string;
+  /** reading: "bookie", wenn der Import den Eintrag angelegt hat und ihn auch wieder entfernen darf */
+  source?: "bookie";
   addedAt: string;
 }
 
@@ -40,6 +44,8 @@ export interface NewItem {
   text?: string;
   bookId?: string;
   progress?: number;
+  isbn?: string;
+  source?: "bookie";
   id?: string;
 }
 

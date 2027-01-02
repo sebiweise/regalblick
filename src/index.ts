@@ -18,6 +18,7 @@ import {
   HttpError,
   searchOpenLibrary,
   searchThumbnail,
+  importBook,
 } from "./covers.js";
 import { startMqtt, stopMqtt } from "./mqtt.js";
 import { matchesQuery, paginate } from "./paging.js";
@@ -28,6 +29,8 @@ import {
   firstIssue,
   groupCreateBody,
   groupPatchBody,
+  importBookBody,
+  importReadingBody,
   isbnBody,
   listQuery,
   migrationStartBody,
@@ -235,11 +238,12 @@ api.post("/covers", async (c) => {
   const body = await c.req.parseBody();
   const file = body.file;
   if (!(file instanceof File)) throw new HttpError(400, "Feld 'file' fehlt.");
-  const meta = parse(uploadMeta, { title: body.title, author: body.author, kind: body.kind });
+  const meta = parse(uploadMeta, { title: body.title, author: body.author, kind: body.kind, isbn: body.isbn });
   const cover = await addFromUpload(Buffer.from(await file.arrayBuffer()), {
     kind: meta.kind,
     title: meta.title || file.name.replace(/\.[^.]+$/, ""),
     author: meta.author || undefined,
+    isbn: meta.isbn,
   });
   return c.json(cover, 201);
 });
@@ -254,6 +258,12 @@ api.post("/covers/isbn", async (c) => {
   const { isbn, ...meta } = await body(c, isbnBody);
   return c.json(await addFromIsbn(isbn, meta), 201);
 });
+
+/** Ein Buch aus einem Export übernehmen. Body: { title, author?, isbn? }; ohne Cover bei Open Library: status "missing" */
+api.post("/import/book", async (c) => c.json(await importBook(await body(c, importBookBody))));
+
+/** „Gerade gelesen“ an den Export angleichen. Body: { bookIds } */
+api.post("/import/reading", async (c) => c.json(await store.syncImportedReadings((await body(c, importReadingBody)).bookIds)));
 
 /** Bücher bei Open Library suchen (Titel, Autor:in oder ISBN); nur Treffer mit Cover. */
 api.get("/search", async (c) => {

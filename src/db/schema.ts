@@ -16,6 +16,10 @@ export const covers = sqliteTable("covers", {
   /** reading: das gelesene Buch; mit dem Buch verschwindet auch der Eintrag */
   bookId: text().references((): AnySQLiteColumn => covers.id, { onDelete: "cascade" }),
   progress: integer(),
+  /** cover: ISBN-13 oder ASIN */
+  isbn: text(),
+  /** reading: vom Import angelegt; null = von Hand */
+  source: text({ enum: ["bookie"] }),
   /** Reihenfolge der Bibliothek */
   position: integer().notNull(),
   /** ISO-Zeitpunkt, wie in der API */
