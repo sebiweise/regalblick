@@ -11,6 +11,8 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+## [0.5.1] - 2027-01-02
+
 ### Behoben
 
 - Suche per ISBN: Der erste Treffer zeigt jetzt das Cover genau der eingegebenen Ausgabe. Bisher kam das Cover irgendeiner Ausgabe des Buchs, oft in einer anderen Sprache.
