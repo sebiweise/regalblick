@@ -11,6 +11,10 @@ Regeln für diese Datei:
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Import aus Bookie: Bei jedem Buch ohne Cover öffnet „Im Web suchen“ eine Bildersuche nach Titel und Autor:in. Das gefundene Bild lässt sich direkt daneben hochladen.
+
 ### Behoben
 
 - Suche per ISBN: Der erste Treffer zeigt jetzt das Cover genau der eingegebenen Ausgabe. Bisher kam das Cover irgendeiner Ausgabe des Buchs, oft in einer anderen Sprache.

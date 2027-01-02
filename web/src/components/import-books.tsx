@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FileUp, ImageUp } from "lucide-react";
+import { ExternalLink, FileUp, ImageUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardDescription } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -7,7 +7,7 @@ import { Field, FieldError } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
 import { api, json, type Cover } from "@/lib/api";
-import { BOOKIE_LISTS, BOOKIE_READING_LIST, BOOKIE_WISHLIST, parseBookieExport, type BookieExport, type ImportBook } from "@shared/books";
+import { BOOKIE_LISTS, BOOKIE_READING_LIST, BOOKIE_WISHLIST, coverSearchUrl, parseBookieExport, type BookieExport, type ImportBook } from "@shared/books";
 import { paginate } from "@shared/paging";
 
 interface Props {
@@ -181,7 +181,7 @@ export function ImportBooks({ act }: Props) {
 
       {!running && missing.total > 0 && (
         <div className="grid grid-cols-1 gap-2">
-          <p className="text-sm">Für diese Bücher hat Open Library kein Cover. Mit einem eigenen Bild kommen sie in die Bibliothek:</p>
+          <p className="text-sm">Für diese Bücher hat Open Library kein Cover. Such im Web nach einem Bild und lade es hier hoch, dann kommen sie in die Bibliothek:</p>
           <ul data-poll-guard className="grid grid-cols-1 gap-2">
             {missing.items.map((book) => (
               <MissingBook key={book.isbn ?? `${book.title}|${book.author}`} book={book} onPick={(file) => uploadMissing(book, file)} />
@@ -207,6 +207,15 @@ function MissingBook({ book, onPick }: { book: ImportBook; onPick: (file: File) 
       <div className="min-w-0">
         <div className="text-sm leading-snug font-semibold break-words">{book.title}</div>
         {book.author && <div className="text-sm break-words text-muted-foreground">{book.author}</div>}
+        <a
+          href={coverSearchUrl(book)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Cover für „${book.title}“ im Web suchen`}
+          className="inline-flex items-center gap-1 rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 pointer-coarse:min-h-11"
+        >
+          Im Web suchen <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+        </a>
       </div>
       <Button type="button" variant="outline" disabled={busy} aria-label={`Cover für „${book.title}“ hochladen`} onClick={() => input.current?.click()}>
         <ImageUp /> Cover

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookKey, cleanTitle, parseBookieExport, parseCsv, sameAuthor, sameTitle, titleParts } from "./books.js";
+import { bookKey, cleanTitle, coverSearchUrl, parseBookieExport, parseCsv, sameAuthor, sameTitle, titleParts } from "./books.js";
 
 const HEADER = "isbn,title,contributors,list_name,is_default,list_created_at,entry_created_at";
 const DATES = "True,2026-12-27 15:44:46,2026-12-27 15:44:46";
@@ -42,6 +42,14 @@ describe("titleParts", () => {
     expect(titleParts("Seal My Fate - Oxford Legacy")).toEqual(["Seal My Fate", "Oxford Legacy"]);
     expect(titleParts("Lancaster Prep – Things I Wanted to Say: Roman (Band 1)")).toEqual(["Lancaster Prep", "Things I Wanted to Say"]);
     expect(titleParts("The Ashes and the Star-Cursed King")).toEqual([]);
+  });
+});
+
+describe("coverSearchUrl", () => {
+  it("sucht nach Titel und Autor:in und kodiert Sonderzeichen", () => {
+    const url = new URL(coverSearchUrl({ title: "Küsse & Lügen #1", author: "Roxy Sloane" }));
+    expect(url.searchParams.get("q")).toBe("Küsse & Lügen #1 Roxy Sloane Buchcover");
+    expect(new URL(coverSearchUrl({ title: "Ohne Namen" })).searchParams.get("q")).toBe("Ohne Namen Buchcover");
   });
 });
 

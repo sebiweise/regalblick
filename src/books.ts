@@ -72,6 +72,12 @@ export function titleParts(title: string): string[] {
   return parts.length > 1 ? [...new Set(parts)] : [];
 }
 
+/** Bildersuche im Web nach dem Cover. Öffnet nur der Nutzer, der Server lädt von dort nichts. */
+export function coverSearchUrl(book: { title: string; author?: string }): string {
+  const q = [book.title, book.author, "Buchcover"].filter(Boolean).join(" ");
+  return `https://www.google.com/search?${new URLSearchParams({ udm: "2", q })}`;
+}
+
 /** Text zum Vergleichen: klein, ohne Akzente und Satzzeichen */
 export function normalizeText(value: string): string {
   return value
