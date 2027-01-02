@@ -31,7 +31,33 @@ describe("searchOpenLibrary", () => {
     await searchOpenLibrary("978-3-446-26897-0");
     await searchOpenLibrary("Frank Schätzing");
     expect(new URL(calls[0]!).searchParams.get("isbn")).toBe("9783446268970");
-    expect(new URL(calls[1]!).searchParams.get("q")).toBe("Frank Schätzing");
+    expect(new URL(calls.at(-1)!).searchParams.get("q")).toBe("Frank Schätzing");
+  });
+
+  describe("per ISBN", () => {
+    const docs = [{ title: "Der Schwarm", author_name: ["Frank Schätzing"], cover_i: 1, first_publish_year: 2004 }];
+    const work = { coverId: 1, title: "Der Schwarm", author: "Frank Schätzing", year: 2004 };
+    const stub = (edition: () => Response) =>
+      vi.stubGlobal("fetch", async (url: string) =>
+        url.includes("/isbn/") ? edition() : new Response(JSON.stringify({ numFound: 1, docs })),
+      );
+
+    it("stellt das Cover genau dieser Ausgabe nach vorn", async () => {
+      stub(() => new Response(JSON.stringify({ title: "Der Schwarm: Roman", covers: [-1, 2] })));
+      expect(await searchOpenLibrary("9783462033748")).toMatchObject({
+        results: [{ coverId: 2, title: "Der Schwarm: Roman", author: "Frank Schätzing", year: 2004 }, work],
+        total: 2,
+      });
+    });
+
+    it.each([
+      ["unbekannt ist", () => new Response("", { status: 404 })],
+      ["nicht abrufbar ist", () => new Response("", { status: 503 })],
+      ["kein Cover hat", () => new Response(JSON.stringify({ title: "Der Schwarm" }))],
+    ])("behält die Treffer der Suche, wenn die Ausgabe %s", async (_, edition) => {
+      stub(edition);
+      expect((await searchOpenLibrary("9783462033748")).results).toEqual([work]);
+    });
   });
 
   it("liefert nur Treffer mit Cover, jedes Cover einmal, Autor:innen gekürzt", async () => {

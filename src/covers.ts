@@ -87,7 +87,20 @@ export interface SearchPage {
   total: number;
 }
 
-/** Sucht Bücher mit Cover bei Open Library, nach Titel, Autor:in oder ISBN, seitenweise. */
+const validCoverId = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) > 0;
+
+/** Titel und Cover genau der Ausgabe zu einer ISBN; null, wenn Open Library sie nicht kennt oder kein Cover hat. */
+async function findEdition(isbn: string): Promise<{ coverId: number; title?: string } | null> {
+  const res = await orNull(fetchOpenLibrary(`https://openlibrary.org/isbn/${isbn}.json`, 15_000, "Nicht gefunden."));
+  const edition = res && ((await res.json()) as { title?: string; covers?: unknown[] });
+  const coverId = edition?.covers?.find(validCoverId);
+  return coverId ? { coverId, title: edition?.title } : null;
+}
+
+/**
+ * Sucht Bücher mit Cover bei Open Library, nach Titel, Autor:in oder ISBN, seitenweise.
+ * Die Suche liefert je Buch ein Cover irgendeiner Ausgabe; bei einer ISBN steht deshalb das Cover genau dieser Ausgabe vorn.
+ */
 export async function searchOpenLibrary(query: string, page = 1): Promise<SearchPage> {
   const q = query.trim();
   if (q.length < 2) throw new HttpError(400, "Bitte mindestens zwei Zeichen eingeben.");
@@ -101,10 +114,24 @@ export async function searchOpenLibrary(query: string, page = 1): Promise<Search
   const isbn = parseIsbn(q);
   if (isbn) params.set("isbn", isbn);
   else params.set("q", q);
-  const res = await fetchOpenLibrary(`https://openlibrary.org/search.json?${params}`, 15_000, "Nichts gefunden.");
+  const [res, edition] = await Promise.all([
+    fetchOpenLibrary(`https://openlibrary.org/search.json?${params}`, 15_000, "Nichts gefunden."),
+    // Nur eine Verbesserung: Schlägt der Abruf fehl, bleiben die Treffer der Suche
+    isbn && page === 1 ? findEdition(isbn).catch(() => null) : null,
+  ]);
   const data = (await res.json()) as OpenLibrarySearch;
   const seen = new Set<number>();
   const results: SearchResult[] = [];
+  if (edition) {
+    const work = data.docs?.[0];
+    seen.add(edition.coverId);
+    results.push({
+      coverId: edition.coverId,
+      title: edition.title || work?.title || `ISBN ${isbn}`,
+      author: work?.author_name?.slice(0, 3).join(", ") || undefined,
+      year: work?.first_publish_year,
+    });
+  }
   for (const doc of data.docs ?? []) {
     // Ohne Cover nützt ein Treffer hier nichts; gleiche Cover nur einmal.
     if (!Number.isSafeInteger(doc.cover_i) || doc.cover_i! <= 0 || seen.has(doc.cover_i!) || !doc.title) continue;
@@ -116,7 +143,7 @@ export async function searchOpenLibrary(query: string, page = 1): Promise<Search
       year: doc.first_publish_year,
     });
   }
-  const total = data.numFound ?? results.length;
+  const total = Math.max(data.numFound ?? 0, results.length);
   return { results, page, pages: Math.min(Math.max(1, Math.ceil(total / SEARCH_PAGE_SIZE)), SEARCH_MAX_PAGES), total };
 }
 
@@ -168,12 +195,9 @@ async function orNull<T>(promise: Promise<T>): Promise<T | null> {
  * Autor:in. Abrufe per Cover-ID sind dort nicht begrenzt, Cover direkt per ISBN nur 100 in 5 Minuten.
  */
 async function findCoverId(book: { isbn?: string; title: string; author?: string }): Promise<number | undefined> {
-  const valid = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) > 0;
   if (book.isbn && parseIsbn(book.isbn)) {
-    const res = await orNull(fetchOpenLibrary(`https://openlibrary.org/isbn/${book.isbn}.json`, 15_000, "Nicht gefunden."));
-    const edition = res && ((await res.json()) as { covers?: number[] });
-    const id = edition?.covers?.find(valid);
-    if (id) return id;
+    const edition = await findEdition(book.isbn);
+    if (edition) return edition.coverId;
   }
   // Ohne Autor:in wäre ein gleicher Titel zu oft ein anderes Buch
   if (!book.author) return undefined;
@@ -186,7 +210,7 @@ async function findCoverId(book: { isbn?: string; title: string; author?: string
   const res = await orNull(fetchOpenLibrary(`https://openlibrary.org/search.json?${params}`, 15_000, "Nichts gefunden."));
   const docs = res ? (((await res.json()) as OpenLibrarySearch).docs ?? []) : [];
   return docs.find(
-    (d) => valid(d.cover_i) && sameTitle(d.title ?? "", book.title) && sameAuthor(book.author!, (d.author_name ?? []).join(" ")),
+    (d) => validCoverId(d.cover_i) && sameTitle(d.title ?? "", book.title) && sameAuthor(book.author!, (d.author_name ?? []).join(" ")),
   )?.cover_i;
 }
 
